@@ -176,12 +176,18 @@ python -m venv .venv
 
 pip install -r requirements.txt
 
-copy .env.example .env     # عدّل القيم جواه
+copy .env.example .env
 
 python manage.py migrate
 python manage.py seed      # يجهّز الأدوار والإعدادات + حساب admin
 python manage.py runserver
 ```
+
+**ليه سطر `copy .env.example .env`؟** النظام مش هيشتغل من غير ملف `.env` — فيه بيانات سرية لازم تزودها إنت:
+
+- `.env.example` = **قالب فاضي** فيه كل الإعدادات المطلوبة (بيترفع على GitHub كمرجع).
+- `.env` = **نسختك الفعلية** — مش بتترفع على GitHub أبدًا. الأمر `copy` بيعملها، وبعدها افتحها بالمفكرة واملأ قيمك.
+- أهم القيم: باسورد قاعدة البيانات، `DJANGO_SECRET_KEY` (من غيره النظام مش بيفتح أصلًا)، وعنوان SAP.
 
 افتح `http://127.0.0.1:8000` — الدخول:
 
@@ -192,36 +198,66 @@ python manage.py runserver
 
 ---
 
-## مهم للمبرمجين — إزاي تضيف وتعدّل؟
+## دليل المبرمج — تتعامل مع الكود إزاي؟
 
-### عايز تضيف موديل جديد؟
-1. عرّفه في `models.py` بتاع التطبيق المناسب.
-2. `python manage.py makemigrations` ثم `migrate`.
+### أولًا: افهم المسار العام لأي صفحة
 
-### عايز تضيف شاشة قائمة/تفاصيل جديدة (ماستر)؟
-- **أسهل طريقة:** ضيف entry في `training/resources.py` — هيعمل القوائم والنماذج والمسارات أوتوماتيك.
+أي شاشة في النظام بتعدي على 4 ملفات بالترتيب ده:
 
-### عايز تضيف شاشة مخصوصة؟
-- اعمل view في `views/` المناسب + route في `urls.py` + قالب في `templates/`.
-- حط `capability = Caps.XXX` عشان الصلاحيات تشتغل — من غيرها الصفحة مفتوحة لأي حد.
+```
+المستخدم يفتح رابط
+      ↓
+urls.py        →  بيحدد أنهي view يشتغل
+      ↓
+views/         →  الـ view بتتأكد من الصلاحية + تجيب البيانات + تجهز السياق
+      ↓
+models.py      →  Django ORM بيتعامل مع قاعدة البيانات
+      ↓
+templates/     →  HTML النهائي اللي بيظهر للمستخدم
+```
 
-### الصلاحيات بتتعمل إزاي؟
-- كل صلاحية اسمها في `Caps` (`accounts/permissions.py`) — زي `TRAINING_OPERATIONS`.
-- الأدوار بتجمع صلاحيات في نفس الملف (`ROLES`).
-- في الـ view: `capability = Caps.TRAINING_OPERATIONS` — جاهز.
+### تانيًا: عايز تضيف شاشة جديدة؟
 
-### النوافذ المنبثقة
-- أي لينك عليه `data-form-modal` + الـ view بيرد بـ `?modal=1` جزء HTML → بينفتح في نافذة من غير ما تغادر الصفحة.
-- شوف `core/modals.py` و`ModalFormMixin`.
+اعمل نفس الخطوات دي:
 
-### الاختبارات
-- كل تطبيق فيه `tests.py` — أكبرهم `training/tests.py` (~7000 سطر).
-- `python manage.py test` — بيستخدم Django test runner العادي.
+1. **لو محتاج بيانات جديدة:** عرّف class في `models.py` بتاع التطبيق → `python manage.py makemigrations` → `python manage.py migrate`.
+2. **اعمل الـ view:** class جديدة في `views/` بتاع التطبيق (Copy View لو قراءة، أو ModelFormView لو نموذج).
+3. **ضيف الرابط:** سطر `path()` في `urls.py` بتاع التطبيق.
+4. **اعمل القالب:** ملف `.html` في `templates/` بتاع التطبيق.
+5. **الصلاحية:** حط سطر واحد فوق الـ class:
 
-### حاجات مهمة تعرفها
-- `core/services.py` → `audit()` لتسجيل أي عملية، `safe_redirect_target()` لأي redirect.
-- `static/css/app.css` → كل التنسيقات في ملف واحد بنظام متغيرات.
-- `static/js/table.js` → أي جدول تحط عليه `data-dt-table` بياخد بحث وفرز وتصدير مجانًا.
+```python
+class MyView(CapabilityRequiredMixin, ListView):
+    capability = Caps.TRAINING_VIEW   # أو أي صلاحية من Caps
+```
+
+من غير السطر ده الصفحة هتبقى مفتوحة لأي حد مسجل — **متنسهوش**.
+
+### تالتًا: عايز تضيف شاشة قائمة/تفاصيل (ماستر)؟
+
+**متعملهاش من الصفر** — `training/resources.py` فيه تعريف جاهز لكل ماستر (برامج، قاعات، مدربين، مراكز...). ضيف entry جديد هناك وهيطلعلك القائمة والإضافة والتعديل والحذف والمسارات أوتوماتيك.
+
+### رابعًا: الصلاحيات فين؟
+
+- كل الصلاحيات معرّفة في `accounts/permissions.py` جوه `class Caps` — كل واحدة ليها اسم ووصف عربي.
+- الأدوار (`ROLES` في نفس الملف) بتختار صلاحيات من القايمة دي.
+- الـ view بيطلب صلاحية واحدة بسطر واحد — والباقي على Django.
+
+### خامسًا: النوافذ المنبثقة
+
+لو عايز زر يفتح فورم في نافذة من غير ما المستخدم يغادر الصفحة: اللينك ياخد `data-form-modal` والـ view لما ييجيه `?modal=1` بيرد بجزء HTML بس. التفاصيل في `core/modals.py` — شوف `ModalFormMixin`.
+
+### سادسًا: الاختبارات
+
+- كل تطبيق فيه `tests.py` — `training/tests.py` هو الأكبر (~7000 سطر).
+- `python manage.py test` يشغّل الكل.
+
+### سابعًا: أدوات هتستخدمها كل يوم
+
+- `audit()` في `core/services.py` — سجّل أي عملية مهمة (مين عمل إيه وامتى).
+- `safe_redirect_target()` في نفس الملف — أي `next` redirect لازم يعدي عليها.
+- حط `data-dt-table` على أي جدول → بحث وفرز وتصدير مجانًا (`static/js/table.js`).
+- كل التنسيقات في `static/css/app.css` ملف واحد — القيم المتكررة متغيرات فوق.
 
 ---
 
