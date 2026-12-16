@@ -13,7 +13,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
-*.local.json
 
 # ── قواعد البيانات والبيانات المحلية ──────────────────
 *.sqlite3
@@ -28,30 +27,15 @@ celerybeat-schedule
 staticfiles/
 media/
 logs/
-
-# ── مخلفات التطوير والتشغيل محليًا ─────────────────────
-.tmp/
-/tmp/
-/output/
-/needed reports/
-/nul
-/pip-*/
 *.log
 
-# ── ملفات مؤقتة ناتجة عن الاختبارات والمعاينات ──────────
-/*.pdf
-/*.png
-/*.xlsx
-/*.xls
-acl_out.txt
-acl_run*.log
-acl_summary.txt
-acl_matrix.json
-acl_probe.py
-output.txt
+# ── ملفات محلية ومجلدات عمل ───────────────────────────
+.tmp/
+tmp/
+output/
+needed reports/
 plan.md
-eval_test.pdf
-spans.txt
+/pip-*/
 
 # ── بيئات التطوير ──────────────────────────────────────
 .idea/
