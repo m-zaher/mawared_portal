@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "shield" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'accounts:role_create' %}" data-form-modal data-modal-title="دور جديد">{% icon "plus" %} دور جديد</a>
+</div>
+{% include 'partials/table.html' %}
+{% endblock %}

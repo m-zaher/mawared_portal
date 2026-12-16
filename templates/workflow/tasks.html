@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "inbox" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+</div>
+
+{% include 'partials/table_toolbar.html' %}
+
+<div class="card" data-dt-table>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        {% include 'partials/table_head.html' %}
+        {% include 'partials/table_filters.html' %}
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+          <tr>
+            <td>
+              <b>{{ task.title }}</b>
+              {% if task.description %}<div class="hint">{{ task.description }}</div>{% endif %}
+              {% if task.assignee %}<div class="hint">مسندة إلى: {{ task.assignee.display_name }}</div>{% endif %}
+              {% if task.entity_type == 'ServiceRequest' %}
+                <a class="hint" href="{% url 'selfservice:detail' task.entity_id %}">فتح الطلب</a>
+              {% endif %}
+            </td>
+            <td>{{ task.requester.display_name|default:"—" }}</td>
+            {% if queue_mode %}<td>{{ task.assignee_role|default:"—" }}</td>{% endif %}
+            <td><span class="badge {{ task.priority_tone }}">{{ task.priority_label }}</span></td>
+            <td class="num">
+              {% if task.due_at %}{{ task.due_at|date:"d M Y H:i" }}{% else %}—{% endif %}
+              {% if task.is_overdue %} <span class="badge danger">متأخرة</span>{% endif %}
+            </td>
+            <td><span class="badge {{ task.status_tone }}">{{ task.status_label }}</span></td>
+            <td>
+              <div class="row-actions">
+                {% if not task.assignee or task.assignee_id == request.user.id %}
+                  <form method="post" action="{% url 'workflow:complete' task.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-primary">{% icon "check" %} إنجاز</button>
+                  </form>
+                {% endif %}
+                {% if not task.assignee %}
+                  <form method="post" action="{% url 'workflow:claim' task.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-gold">{% icon "usercheck" %} استلام</button>
+                  </form>
+                {% elif task.assignee_id == request.user.id %}
+                  <form method="post" action="{% url 'workflow:release' task.pk %}" data-confirm="هل تريد إعادة المهمة إلى الطابور؟">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-ghost">{% icon "refresh" %} تحرير</button>
+                  </form>
+                {% endif %}
+                {% if can_manage and queue_mode %}
+                  <form class="row-actions" method="post" action="{% url 'workflow:reassign' task.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <select class="select input-sm" name="assignee" required>
+                      <option value="">إسناد إلى…</option>
+                      {% for person in assignees %}<option value="{{ person.pk }}">{{ person.display_name }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-ghost">{% icon "users" %} إسناد</button>
+                  </form>
+                  <form method="post" action="{% url 'workflow:cancel' task.pk %}" data-confirm="هل تريد إلغاء هذه المهمة؟">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-danger">{% icon "close" %} إلغاء</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr class="dt-empty-row">
+            <td colspan="{{ table_colspan }}">
+              <div class="empty">
+                <div class="e-ico">{% icon "check" %}</div>
+                <b>{% if queue_mode %}لا توجد مهام مفتوحة{% else %}لا توجد مهام مسندة إليك{% endif %}</b>
+                <p>{% if queue_mode %}ستظهر هنا كل مهام دورات العمل المفتوحة.{% else %}ستظهر هنا المهام التي تحتاج إجراءً منك.{% endif %}</p>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'partials/table_foot.html' %}
+</div>
+{% endblock %}

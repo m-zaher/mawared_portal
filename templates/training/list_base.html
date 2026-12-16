@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'layers' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  <div class="page-head-actions">
+    {% if back_url %}<a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>{% endif %}
+    {% if ready_needs_url %}<a class="btn btn-ghost" href="{{ ready_needs_url }}">{% icon "list" %} الاحتياجات الجاهزة</a>{% endif %}
+    {% for action in page_actions %}<a class="btn btn-ghost" href="{{ action.url }}">{% icon action.icon|default:'chevronright' %} {{ action.label }}</a>{% endfor %}
+    {% if create_url and can_create %}<a class="btn btn-primary" href="{{ create_url }}" data-form-modal data-modal-title="{% if create_modal_title %}{{ create_modal_title }}{% elif resource %}{{ resource.singular }}{% else %}إضافة{% endif %}">{% icon "plus" %} {{ create_label|default:'إضافة' }}</a>{% endif %}
+  </div>
+</div>
+{% include 'partials/table.html' %}
+{% endblock %}

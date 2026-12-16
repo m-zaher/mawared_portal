@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% load portal l10n %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+    {% if entity %}<span class="ao-entity">{% icon "briefcase" %} {{ entity.name }}</span>{% endif %}
+  </div>
+  {% if can_write %}<a class="btn btn-primary" href="?new=1{% if entity %}&entity={{ entity.pk }}{% endif %}">{% icon "plus" %} أمر إسناد جديد</a>{% endif %}
+</div>
+
+{% include 'partials/table.html' %}
+
+{% if order_open %}
+<div class="modal-backdrop" data-order-backdrop>
+  <div class="modal wide" role="dialog" aria-modal="true">
+    <form method="post" enctype="multipart/form-data" class="modal-form">
+      {% csrf_token %}
+      <input type="hidden" name="contract_id" value="{{ order_instance.pk|default:'' }}">
+      {% if order_entity %}<input type="hidden" name="entity" value="{{ order_entity.pk }}">{% endif %}
+      <div class="modal-head">
+        <h3>{{ order_instance|yesno:"تعديل أمر الإسناد,أمر إسناد جديد" }}</h3>
+        <a class="icon-btn" href="{{ list_url }}" title="إغلاق" aria-label="إغلاق">{% icon "close" %}</a>
+      </div>
+      <div class="modal-body">
+        {% if order_errors %}
+          <div class="alert alert-error">{% icon "alert" %}<span>{% for error in order_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</span></div>
+        {% endif %}
+        <div class="form-grid">
+          {% if order_instance %}
+            <div class="field"><label>الرقم التسلسلي</label>
+              <output class="input input-static">{{ order_instance.serial_no|default:'يُولّد تلقائيًا عند الحفظ' }}</output>
+            </div>
+          {% endif %}
+          <div class="field"><label>رقم أمر الإسناد <span class="req">*</span></label>
+            <input class="input" name="contract_no" required maxlength="60"
+                   value="{{ order_values.contract_no }}" placeholder="رقم أمر الإسناد الوارد من قطاع المشتريات والمخازن">
+          </div>
+          <div class="field"><label>تاريخ أمر الإسناد <span class="req">*</span></label>
+            <input class="input" type="date" name="assignment_date" required value="{{ order_values.assignment_date }}">
+          </div>
+          <div class="field"><label>الجهة الخارجية <span class="req">*</span></label>
+            {% if order_entity %}
+              <output class="input input-static">{{ order_entity.name }}</output>
+            {% else %}
+              <select class="select" name="external_entity" required>
+                <option value="">— اختر الجهة —</option>
+                {% for entity_option in order_entities %}
+                  <option value="{{ entity_option.pk }}"{% if order_values.external_entity == entity_option.pk|stringformat:'s' %} selected{% endif %}>{{ entity_option.name }}</option>
+                {% endfor %}
+              </select>
+            {% endif %}
+          </div>
+          <div class="field"><label>الحالة</label>
+            <select class="select" name="status">
+              {% for value, label in order_status_choices %}
+                <option value="{{ value }}"{% if order_values.status == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>تاريخ بداية السريان</label>
+            <input class="input" type="date" name="start_date" value="{{ order_values.start_date }}">
+          </div>
+          <div class="field"><label>تاريخ نهاية السريان</label>
+            <input class="input" type="date" name="end_date" value="{{ order_values.end_date }}">
+          </div>
+          <div class="field"><label>قيمة أمر الإسناد</label>
+            <input class="input" type="number" step="0.01" min="0" name="value" dir="ltr" value="{{ order_values.value|unlocalize }}">
+          </div>
+          <div class="field"><label>السقف المالي</label>
+            <input class="input" type="number" step="0.01" min="0" name="ceiling" dir="ltr" value="{{ order_values.ceiling|unlocalize }}">
+          </div>
+          <div class="field full"><label>مرفق أمر الإسناد</label>
+            <div class="attach">
+              <label class="btn btn-ghost btn-sm file-btn">
+                {% icon "upload" %} اختيار ملف
+                <input type="file" name="attachment" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp">
+              </label>
+              {% if order_values.attachment_name %}
+                <span class="attach-hint">{{ order_values.attachment_name }}</span>
+              {% else %}
+                <span class="attach-hint">لم يتم اختيار ملف (يُستبدل الملف الحالي عند اختيار ملف جديد)</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="ao-programs">
+          <div class="ao-programs-head">
+            <div>
+              <b>البرامج المشمولة</b>
+              <small>حدد كل برنامج والعدد المتعاقد عليه وعدد المجموعات</small>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" data-ao-add>{% icon "plus" %} إضافة برنامج</button>
+          </div>
+          <div class="ao-row ao-row-head">
+            <span>البرنامج</span><span>العدد المتعاقد عليه</span><span>عدد المجموعات</span><span>المستخدم</span><span></span>
+          </div>
+          <div data-ao-rows>
+            {% for row in order_rows %}
+              <div class="ao-row">
+                <select class="select" name="program_id" required>
+                  <option value="">— اختر البرنامج —</option>
+                  {% for program in order_programs %}
+                    <option value="{{ program.pk }}"{% if row.program_id == program.pk|stringformat:'s' %} selected{% endif %}>{{ program.name }}</option>
+                  {% endfor %}
+                </select>
+                <input class="input" type="number" name="contracted_count" min="1" required dir="ltr" value="{{ row.contracted_count }}" placeholder="0">
+                <input class="input" type="number" name="groups_count" min="0" required dir="ltr" value="{{ row.groups_count }}" placeholder="0">
+                <span class="ao-used">
+                  {% if row.used_capacity or row.used_groups %}سعة {{ row.used_capacity }} · مجموعات {{ row.used_groups }}{% else %}—{% endif %}
+                </span>
+                <button type="button" class="icon-btn sm danger" data-ao-remove title="حذف البرنامج" aria-label="حذف البرنامج">{% icon "trash" %}</button>
+              </div>
+            {% endfor %}
+          </div>
+          <template id="ao-row-tpl">
+            <div class="ao-row">
+              <select class="select" name="program_id" required>
+                <option value="">— اختر البرنامج —</option>
+                {% for program in order_programs %}<option value="{{ program.pk }}">{{ program.name }}</option>{% endfor %}
+              </select>
+              <input class="input" type="number" name="contracted_count" min="1" required dir="ltr" placeholder="0">
+              <input class="input" type="number" name="groups_count" min="0" required dir="ltr" placeholder="0">
+              <span class="ao-used">—</span>
+              <button type="button" class="icon-btn sm danger" data-ao-remove title="حذف البرنامج" aria-label="حذف البرنامج">{% icon "trash" %}</button>
+            </div>
+          </template>
+          <div class="ao-total">
+            <span>إجمالي المتعاقد عليه: <b data-ao-total-contracted>0</b></span>
+            <span>إجمالي المجموعات: <b data-ao-total-groups>0</b></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <a class="btn btn-ghost" href="{{ list_url }}">إلغاء</a>
+        <button class="btn btn-primary" type="submit">{% icon "check" %} حفظ أمر الإسناد</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var backdrop = document.querySelector('[data-order-backdrop]');
+  if (!backdrop) { return; }
+  var closeUrl = backdrop.querySelector('.modal-foot .btn-ghost').getAttribute('href');
+
+  backdrop.addEventListener('click', function (event) {
+    if (event.target === backdrop) { window.location.assign(closeUrl); }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { window.location.assign(closeUrl); }
+  });
+
+  var rowsBox = backdrop.querySelector('[data-ao-rows]');
+  var template = backdrop.querySelector('#ao-row-tpl');
+  var addBtn = backdrop.querySelector('[data-ao-add]');
+
+  function refreshTotals() {
+    var contracted = 0, groups = 0;
+    backdrop.querySelectorAll('input[name="contracted_count"]').forEach(function (input) {
+      contracted += parseInt(input.value, 10) || 0;
+    });
+    backdrop.querySelectorAll('input[name="groups_count"]').forEach(function (input) {
+      groups += parseInt(input.value, 10) || 0;
+    });
+    var totalC = backdrop.querySelector('[data-ao-total-contracted]');
+    var totalG = backdrop.querySelector('[data-ao-total-groups]');
+    if (totalC) { totalC.textContent = contracted.toLocaleString('en-US'); }
+    if (totalG) { totalG.textContent = groups.toLocaleString('en-US'); }
+  }
+
+  backdrop.addEventListener('click', function (event) {
+    var remove = event.target.closest('[data-ao-remove]');
+    if (remove) { remove.closest('.ao-row').remove(); refreshTotals(); }
+  });
+  backdrop.addEventListener('input', function (event) {
+    if (event.target.name === 'contracted_count' || event.target.name === 'groups_count') { refreshTotals(); }
+  });
+  if (addBtn && rowsBox && template) {
+    addBtn.addEventListener('click', function () {
+      rowsBox.appendChild(template.content.cloneNode(true));
+    });
+  }
+  refreshTotals();
+})();
+</script>
+{% endblock %}

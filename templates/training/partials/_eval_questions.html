@@ -1,0 +1,56 @@
+{% load l10n %}<div class="eval-questions">{% for block in question_groups %}
+  {% if block.group %}
+  <section class="eval-qgroup">
+    <header class="eval-qgroup-head">
+      <span class="eval-qgroup-index">{{ forloop.counter }}</span>
+      <h4>{{ block.group.title }}</h4>
+      <span class="eval-qgroup-prog"></span>
+      <span class="badge muted">{{ block.questions|length }} سؤال</span>
+    </header>
+    <div class="eval-qgroup-body">
+  {% endif %}
+    {% for question in block.questions %}
+      <div class="eval-q">
+        <div class="eval-q-head">
+          {% if question.number %}<span class="q-num-badge">{{ question.number }}</span>{% endif %}
+          {% if question.answer_type == 'Number' or question.answer_type == 'Text' %}
+            <label class="eval-q-text" for="q-{{ question.pk }}">{{ question.text }}</label>
+          {% else %}
+            <span class="eval-q-text">{{ question.text }}</span>
+          {% endif %}
+        </div>
+        <div class="eval-q-ans">
+          {% if question.answer_type == 'Number' %}
+            <input class="input q-num eval-q-num" id="q-{{ question.pk }}" type="number" step="0.01" name="q_{{ question.pk }}"
+              value="{{ question.prefill|default_if_none:'' }}"
+              {% if question.min_value is not None %}min="{{ question.min_value|unlocalize }}"{% endif %}
+              {% if question.max_value is not None %}max="{{ question.max_value|unlocalize }}"{% endif %}
+              {% if disabled %}disabled{% endif %}>
+          {% elif question.answer_type == 'Choice' %}
+            <div class="q-opts eval-q-opts{% if question.scored_options %} q-opts-scale{% endif %}" role="radiogroup" aria-label="{{ question.text }}"{% if question.scored_options %} data-scale="1"{% endif %}>
+              {% if question.scored_options %}
+                {% for score, option in question.scored_options %}
+                <label class="q-opt"><input type="radio" class="q-radio" name="q_{{ question.pk }}" value="{{ option }}"{% if question.prefill == option %} checked{% endif %}{% if disabled %} disabled{% endif %} data-score="{{ score }}"><span>{{ option }} <b class="q-opt-score">{{ score }}</b></span></label>
+                {% endfor %}
+              {% else %}
+                {% for option in question.option_list %}
+                <label class="q-opt"><input type="radio" class="q-radio" name="q_{{ question.pk }}" value="{{ option }}"{% if question.prefill == option %} checked{% endif %}{% if disabled %} disabled{% endif %}><span>{{ option }}</span></label>
+                {% endfor %}
+              {% endif %}
+            </div>
+          {% elif question.answer_type == 'YesNo' %}
+            <div class="q-opts q-opts-yesno eval-q-opts" role="radiogroup" aria-label="{{ question.text }}">
+              <label class="q-opt"><input type="radio" class="q-radio" name="q_{{ question.pk }}" value="نعم"{% if question.prefill == 'نعم' %} checked{% endif %}{% if disabled %} disabled{% endif %}><span>نعم</span></label>
+              <label class="q-opt"><input type="radio" class="q-radio" name="q_{{ question.pk }}" value="لا"{% if question.prefill == 'لا' %} checked{% endif %}{% if disabled %} disabled{% endif %}><span>لا</span></label>
+            </div>
+          {% elif question.answer_type == 'Text' %}
+            <textarea class="input q-text" id="q-{{ question.pk }}" name="q_{{ question.pk }}" rows="2" {% if disabled %}disabled{% endif %}>{{ question.prefill|default_if_none:'' }}</textarea>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  {% if block.group %}
+    </div>
+  </section>
+  {% endif %}
+{% endfor %}</div>

@@ -1,0 +1,4 @@
+{% load portal %}
+      <nav class="review-tabs" aria-label="أقسام التبويب">
+        {% for key, label, count in workspace_sections %}<a class="review-tab {% if workspace_section == key %}active{% endif %}" href="?tab={{ tab }}&amp;section={{ key }}" {% if workspace_section == key %}aria-current="page"{% endif %}>{{ label }}{% if count %}<b>{{ count }}</b>{% endif %}</a>{% endfor %}
+      </nav>

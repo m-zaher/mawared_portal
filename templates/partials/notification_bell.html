@@ -1,0 +1,57 @@
+{% load portal %}
+<div class="nc-head" data-unread-count="{{ unread_notifications }}">
+  <div class="nc-head-t">
+    <span class="nc-head-ico">{% icon 'bell' %}</span>
+    <div><h3>الإشعارات والمهام</h3><p><span data-unread-text>{{ unread_notifications }}</span> غير مقروء · {{ open_tasks }} مهمة مفتوحة</p></div>
+  </div>
+</div>
+<div class="nc-tabs" role="tablist" aria-label="الإشعارات والمهام">
+  <button type="button" class="on" id="nc-notifications" role="tab" aria-selected="true"
+          aria-controls="nc-notifications-panel" data-nc-tab="info">الإشعارات <span data-unread-text>{{ unread_notifications }}</span></button>
+  {% if can_view_tasks %}<button type="button" id="nc-tasks" role="tab" tabindex="-1" aria-selected="false"
+          aria-controls="nc-tasks-panel" data-nc-tab="action">مهامي <span>{{ open_tasks }}</span></button>{% endif %}
+</div>
+<div class="nc-body">
+  <div id="nc-notifications-panel" role="tabpanel" aria-labelledby="nc-notifications" data-nc-panel="info">
+    {% for n in bell_notifications %}
+      <div data-notification-id="{{ n.pk }}" class="nc-item notif{% if not n.read_at %} unread{% endif %}">
+        <span class="nc-item-ico">{% icon 'bell' %}</span>
+        <div class="nc-item-body">
+          <form method="post" action="{% url 'core:notification_read' n.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="nc-open"><b>{{ n.title }}</b></button>
+          </form>
+          {% if n.body %}<span class="nc-sub">{{ n.body|truncatechars:130 }}</span>{% endif %}
+          <span class="nc-meta">{{ n.last_at|default:n.at|timesince }} ·
+            <span data-read-label>{% if n.read_at %}مقروء{% else %}جديد{% endif %}</span>
+            {% if n.completed_at %} · تم الإجراء{% endif %}
+          </span>
+          <form method="post" action="{% url 'core:notification_read' n.pk %}" data-notification-action>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="{% if n.read_at %}unread{% else %}read{% endif %}">
+            <input type="hidden" name="next" value="{% url 'core:notifications' %}">
+            <button class="btn btn-ghost btn-sm" type="submit" data-read-toggle>{% if n.read_at %}غير مقروء{% else %}تحديد كمقروء{% endif %}</button>
+          </form>
+        </div>
+      </div>
+    {% empty %}<div class="nc-empty">لا توجد إشعارات في الوارد.</div>{% endfor %}
+  </div>
+  {% if can_view_tasks %}<div id="nc-tasks-panel" role="tabpanel" aria-labelledby="nc-tasks" data-nc-panel="action" hidden>
+    {% for task in bell_tasks %}
+      <a class="nc-item task" href="{% url 'workflow:my_tasks' %}?task={{ task.pk }}">
+        <span class="nc-item-ico task">{% icon 'inbox' %}</span>
+        <div class="nc-item-body"><b>{{ task.title }}</b>
+          <span class="nc-meta">{{ task.get_status_display }}{% if task.due_at %} · {{ task.due_at|date:'d/m/Y' }}{% endif %}</span>
+        </div>
+      </a>
+    {% empty %}<div class="nc-empty">لا توجد مهام مفتوحة مسندة إليك.</div>{% endfor %}
+  </div>{% endif %}
+</div>
+<div class="nc-foot" data-nc-panel="info">
+  <form method="post" action="{% url 'core:notifications_read_all' %}" data-notification-action>
+    {% csrf_token %}<input type="hidden" name="next" value="{% url 'core:notifications' %}">
+    <button class="btn btn-ghost btn-sm" type="submit">الوارد كله كمقروء</button>
+  </form>
+  <a href="{% url 'core:notifications' %}">كل الإشعارات</a>
+</div>
+{% if can_view_tasks %}<div class="nc-foot" data-nc-panel="action" hidden><a href="{% url 'workflow:my_tasks' %}">كل مهامي</a></div>{% endif %}

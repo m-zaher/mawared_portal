@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "print" %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  {% if link %}
+  <div class="page-head-actions">
+    {% if selected_group %}<a class="btn btn-ghost" href="{% url 'training:group_workspace' selected_group %}?tab=evaluations">العودة إلى استبيانات المجموعة</a>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'training:evaluation_paper' %}?link={{ link.pk }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "edit" %} إدخال الردود</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if not link %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>استبيانات التقييم المرتبطة</h3><p>اختر استبيانًا لعرض دفعاته وطباعتها</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الحدث</th><th>البرنامج</th><th>الاستبيان</th><th>الجمهور</th><th></th></tr></thead>
+    <tbody>{% for item in links %}<tr>
+      <td class="cell-title"><b>{{ item.event.code }}</b><span class="cell-sub">{{ item.event.name }}</span></td>
+      <td>{{ item.event.program.name }}</td>
+      <td>{{ item.template.name }}</td>
+      <td>{{ item.get_audience_display }}</td>
+      <td class="cell-actions"><a class="btn btn-primary btn-sm" href="?link={{ item.pk }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "print" %} الدفعات والطباعة</a></td>
+    </tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد استبيانات تقييم متاحة ضمن نطاقك.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% else %}
+{% if not can_print_batch %}
+<section class="ana-card"><div class="form-card-body"><div class="alert alert-info">{% icon "alert" %}<span>هذا الاستبيان مغلق أو أُلغي ربطه؛ يمكنك فتح الدفعات السابقة وإعادة طباعتها وإدخال ردودها، لكن إنشاء دفعة جديدة يتطلب ارتباطًا نشطًا باستبيان معتمد.</span></div><a class="btn btn-ghost" href="{% url 'training:evaluation_paper' %}?link={{ link.pk }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "edit" %} إدخال الردود</a></div></section>
+{% endif %}
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>دفعات النسخ</h3><p>نسخ فارغة بباركودات فريدة لا تتكرر — فتح الدفعة يُنشئ ملف PDF جاهزًا للطباعة</p></div>{% if can_print_batch %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="print-batch">{% icon "print" %} طباعة دفعة جديدة</button></div>{% endif %}</div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الدفعة</th><th>المجموعة</th><th>النوع</th><th>تاريخ الطباعة</th><th>طُبعت بواسطة</th><th>عدد النسخ</th><th></th></tr></thead>
+    <tbody>{% for batch in batches %}<tr>
+      <td class="cell-title">دفعة {{ batch.run_no }}</td>
+      <td>{{ batch.group_name|default:"—" }}</td>
+      <td>{% if batch.delivery_type == 'External' %}خارجي{% elif batch.delivery_type == 'Both' %}داخلي وخارجي{% else %}داخلي{% endif %}</td>
+      <td>{{ batch.printed_at|date:"Y/m/d H:i" }}</td>
+      <td>{{ batch.printed_by }}</td>
+      <td class="n">{{ batch.forms_count }}</td>
+      <td class="cell-actions"><a class="btn btn-primary btn-sm" href="?link={{ link.pk }}&amp;batch={{ batch.run_no }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "eye" %} فتح PDF</a></td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد دفعات بعد — أنشئ دفعة من زر «طباعة دفعة جديدة» بالأعلى.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% if can_print_batch %}
+<section class="form-card" data-modal="print-batch" data-modal-title="طباعة دفعة جديدة"><div class="form-card-head"><div class="titles"><h3>طباعة دفعة جديدة</h3><p>نسخ فارغة بباركود فريد لكل نسخة — اختر المجموعة وحدد عدد النسخ</p></div></div>
+<form method="post" action="{% url 'training:evaluation_paper_batch' %}" class="form-card-body form-grid">{% csrf_token %}<input type="hidden" name="link" value="{{ link.pk }}">
+{% if fixed_group %}<div class="field"><label>المجموعة</label><b>{{ fixed_group.name }}</b><input type="hidden" name="group" value="{{ fixed_group.pk }}"></div>{% else %}<div class="field"><label for="print-group">المجموعة</label><select class="select" id="print-group" name="group" required><option value="">اختر المجموعة</option>{% for group in print_groups %}<option value="{{ group.pk }}"{% if group.pk == selected_group %} selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></div>{% endif %}
+<div class="field"><label for="print-count">عدد الاستمارات</label><input class="input" id="print-count" type="number" name="count" min="1" max="200" value="20" required></div>
+<p class="field-hint full">لكل نسخة باركود مستقل، دون ربط بموظف. لإعادة الطباعة استخدم الدفعة السابقة دون إنشاء أرقام جديدة.</p>
+<div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "print" %} إنشاء الدفعة وفتح PDF</button></div></form></section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon resource.icon %}</span>
+  <div class="titles"><h3>{{ object }}</h3><p>{{ resource.title }}</p></div>
+  <a class="btn btn-ghost" href="{{ list_url }}">{% icon "chevronright" %} {{ back_label|default:'القائمة' }}</a>
+  {% if resource.slug == 'programs' %}
+    {% if can_approve and object.status == 'Draft' %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve">
+        <button class="btn btn-gold" type="submit">{% icon "check" %} اعتماد</button></form>
+    {% endif %}
+    {% if can_write and object.status == 'Approved' %}
+      <form method="post" data-confirm="سيتم إيقاف البرنامج ومنع استخدامه في أحداث جديدة. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="deactivate">
+        <button class="btn btn-danger" type="submit">{% icon "ban" %} إيقاف</button></form>
+    {% endif %}
+  {% endif %}
+  {% if edit_url %}<a class="btn btn-primary" href="{{ edit_url }}" data-form-modal data-modal-title="تعديل {{ resource.singular }}">{% icon "edit" %} تعديل</a>{% endif %}
+  {% if delete_url %}<a class="btn btn-danger" href="{{ delete_url }}">{% icon "trash" %} حذف</a>{% endif %}
+</div>
+
+<div class="grid-2">
+  <section class="detail-block">
+    <h4>البيانات الأساسية</h4>
+    <div class="detail-cols">
+      {% for item in details %}
+        <div class="detail-item"><span>{{ item.label }}</span><b>{{ item.value }}</b></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if resource.slug == 'programs' %}
+    <section class="detail-block">
+      <h4>ملخص البرنامج</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>الأهداف</span><b class="pre-line">{{ object.objectives|default:"—" }}</b></div>
+        <div class="detail-item"><span>السعة الموصى بها</span><b>{{ object.recommended_capacity|default:"—" }}</b></div>
+      </div>
+    </section>
+  {% elif resource.slug == 'centers' %}
+    <section class="detail-block">
+      <h4>بيانات التشغيل</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>أيام العمل</span><b>{{ object.working_days|default:"—" }}</b></div>
+        <div class="detail-item"><span>ساعات العمل</span><b>{{ object.working_hours|default:"—" }}</b></div>
+        <div class="detail-item"><span>الموقع</span><b>{% if object.location_url %}<a href="{{ object.location_url }}" target="_blank" rel="noopener">فتح الموقع</a>{% else %}—{% endif %}</b></div>
+        <div class="detail-item"><span>المسئول البديل</span><b>{{ object.alternate_manager_name|default:"—" }}</b></div>
+      </div>
+    </section>
+  {% elif resource.slug == 'trainers' %}
+    <section class="detail-block">
+      <h4>البرامج والمؤهلات</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>البرامج المؤهل لها</span><b>{% for item in object.programs.all %}{{ item.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</b></div>
+        <div class="detail-item"><span>المؤهلات</span><b class="pre-line">{{ object.qualifications|default:"—" }}</b></div>
+        <div class="detail-item"><span>صلاحية الاعتماد</span><b>{{ object.accreditation_expiry|date:"d/m/Y"|default:"—" }}</b></div>
+      </div>
+    </section>
+  {% elif resource.slug == 'external-entities' %}
+    <section class="detail-block">
+      <h4>بيانات الاعتماد</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>بيانات الاعتماد</span><b class="pre-line">{{ object.accreditation_info|default:"—" }}</b></div>
+        <div class="detail-item"><span>العنوان</span><b>{{ object.address|default:"—" }}</b></div>
+        <div class="detail-item"><span>البريد</span><b>{{ object.email|default:"—" }}</b></div>
+      </div>
+    </section>
+    <section class="detail-block">
+      <h4>أوامر الإسناد</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>عدد الأوامر</span><b>{{ object.contracts.count }}</b></div>
+        <div class="detail-item"><span>إدارة الأوامر</span><b>{% if orders_url %}<a href="{{ orders_url }}">فتح أوامر الإسناد</a>{% else %}—{% endif %}</b></div>
+      </div>
+    </section>
+  {% elif resource.slug == 'materials' %}
+    <section class="detail-block">
+      <h4>البرامج والإصدارات</h4>
+      <div class="detail-cols">
+        <div class="detail-item"><span>البرامج المرتبطة</span><b>{% for item in object.programs.all %}{{ item.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</b></div>
+        <div class="detail-item"><span>عدد الإصدارات</span><b>{{ object.versions.count }}</b></div>
+        <div class="detail-item"><span>مراجع المحتوى</span><b>{{ object.content_owner_name|default:"—" }}</b></div>
+        <div class="detail-item"><span>مالكو المحتوى</span><b class="pre-line">{% for owner in object.content_owners.all %}- {{ owner.full_name }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</b></div>
+        <div class="detail-item"><span>الوصف</span><b class="pre-line">{{ object.description|default:"—" }}</b></div>
+      </div>
+    </section>
+  {% endif %}
+</div>
+
+{% if resource.slug == 'centers' %}
+  <div class="ctabs" data-tabs>
+    <div class="tabbar" role="tablist">
+      <button type="button" role="tab" data-tab="halls" class="{% if active_tab == 'halls' %}on{% endif %}" aria-selected="{% if active_tab == 'halls' %}true{% else %}false{% endif %}">{% icon "door" %} القاعات</button>
+      <button type="button" role="tab" data-tab="equipment" class="{% if active_tab == 'equipment' %}on{% endif %}" aria-selected="{% if active_tab == 'equipment' %}true{% else %}false{% endif %}">{% icon "monitor" %} التجهيزات</button>
+      <button type="button" role="tab" data-tab="needs" class="{% if active_tab == 'needs' %}on{% endif %}" aria-selected="{% if active_tab == 'needs' %}true{% else %}false{% endif %}">{% icon "inbox" %} المطلوب توفيره</button>
+    </div>
+    <div data-tab-pane="halls" role="tabpanel"{% if active_tab != 'halls' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:center_halls' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head">
+          <div><h3>القاعات</h3><p>قاعات المركز وسعتها</p></div>
+          {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="إضافة قاعة" data-url="{% url 'training:halls_create' %}?fix_center={{ object.pk }}">{% icon "plus" %} إضافة قاعة</button>{% endif %}
+        </div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل القاعات…</div></div>
+      </section>
+    </div>
+    <div data-tab-pane="equipment" role="tabpanel"{% if active_tab != 'equipment' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:center_equipment' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head">
+          <div><h3>التجهيزات</h3><p>الكميات المسجلة بالمركز</p></div>
+          {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="إضافة تجهيز" data-url="{% url 'training:equipment_create' %}?fix_center={{ object.pk }}">{% icon "plus" %} إضافة تجهيز</button>{% endif %}
+        </div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل التجهيزات…</div></div>
+      </section>
+    </div>
+    <div data-tab-pane="needs" role="tabpanel"{% if active_tab != 'needs' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:center_needs' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head">
+          <div><h3>المطلوب توفيره من التجهيزات</h3><p>التجهيزات التي يحتاجها المركز — الكمية الموفَّرة تُخصم من المطلوب وتُضاف لرصيد المركز</p></div>
+          {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="تسجيل مطلوب توفير" data-url="{% url 'training:center_need_create' object.pk %}">{% icon "plus" %} تسجيل احتياج</button>{% endif %}
+        </div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل الاحتياجات…</div></div>
+      </section>
+    </div>
+  </div>
+{% elif resource.slug == 'halls' %}
+  <section class="ana-card mt-18" data-embed data-src="{% url 'training:hall_equipment' object.pk %}" data-return="{{ request.path }}">
+    <div class="ana-card-head">
+      <div><h3>التجهيزات</h3><p>تجهيزات القاعة والتجهيزات المشتركة بمركزها</p></div>
+      {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="إضافة تجهيز" data-url="{% url 'training:equipment_create' %}?fix_center={{ object.center_id }}&fix_hall={{ object.pk }}">{% icon "plus" %} إضافة تجهيز</button>{% endif %}
+    </div>
+    <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل التجهيزات…</div></div>
+  </section>
+{% elif resource.slug == 'programs' %}
+  <div class="ctabs" data-tabs>
+    <div class="tabbar" role="tablist">
+      <button type="button" role="tab" data-tab="jobs" class="{% if active_tab == 'jobs' %}on{% endif %}" aria-selected="{% if active_tab == 'jobs' %}true{% else %}false{% endif %}">{% icon "users" %} الوظائف المستهدفة</button>
+      <button type="button" role="tab" data-tab="materials" class="{% if active_tab == 'materials' %}on{% endif %}" aria-selected="{% if active_tab == 'materials' %}true{% else %}false{% endif %}">{% icon "book" %} المواد العلمية</button>
+      <button type="button" role="tab" data-tab="events" class="{% if active_tab == 'events' %}on{% endif %}" aria-selected="{% if active_tab == 'events' %}true{% else %}false{% endif %}">{% icon "calendar" %} الأحداث المنفذة</button>
+      <button type="button" role="tab" data-tab="versions" class="{% if active_tab == 'versions' %}on{% endif %}" aria-selected="{% if active_tab == 'versions' %}true{% else %}false{% endif %}">{% icon "clock" %} سجل الإصدارات</button>
+    </div>
+    <div data-tab-pane="jobs" role="tabpanel"{% if active_tab != 'jobs' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:program_jobs' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head">
+          <div><h3>الوظائف المستهدفة</h3><p>المسميات الوظيفية التي يخدمها البرنامج</p></div>
+          {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="ربط وظائف بالبرنامج" data-url="{% url 'training:program_link_jobs' object.pk %}">{% icon "plus" %} ربط وظائف</button>{% endif %}
+        </div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل الوظائف…</div></div>
+      </section>
+    </div>
+    <div data-tab-pane="materials" role="tabpanel"{% if active_tab != 'materials' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:program_materials' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head">
+          <div><h3>المواد العلمية</h3><p>المواد المرتبطة بالبرنامج — إصدارات مثبتة أو ربط مباشر</p></div>
+          {% if can_write %}<button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="ربط مواد بالبرنامج" data-url="{% url 'training:program_link_materials' object.pk %}">{% icon "plus" %} ربط مواد</button>{% endif %}
+        </div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل المواد…</div></div>
+      </section>
+    </div>
+    <div data-tab-pane="events" role="tabpanel"{% if active_tab != 'events' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:program_events' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head"><div><h3>الأحداث المنفذة</h3><p>كل الأحداث المرتبطة بالبرنامج</p></div></div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل الأحداث…</div></div>
+      </section>
+    </div>
+    <div data-tab-pane="versions" role="tabpanel"{% if active_tab != 'versions' %} hidden{% endif %}>
+      <section class="ana-card" data-embed data-src="{% url 'training:program_versions' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+        <div class="ana-card-head"><div><h3>سجل إصدارات البرنامج</h3><p>نسخ التعريف المحفوظة عند الاعتماد وكل تعديل بعد الاعتماد</p></div><div><span class="badge info">الإصدار الحالي {{ object.version_no }}</span></div></div>
+        <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل الإصدارات…</div></div>
+      </section>
+    </div>
+  </div>
+{% elif resource.slug == 'external-entities' %}
+  <section class="ana-card mt-18">
+    <div class="ana-card-head"><div><h3>أوامر الإسناد</h3><p>الأوامر الصادرة للجهة والبرامج المتعاقد عليها</p></div>
+      {% if orders_url %}<a class="btn btn-ghost btn-sm" href="{{ orders_url }}">{% icon "file" %} إدارة الأوامر</a>{% endif %}</div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>رقم الأمر</th><th>التسلسلي</th><th>تاريخ الأمر</th><th>البرامج</th><th>السعة</th><th>الحالة</th></tr></thead>
+      <tbody>{% for item in object.contracts.all %}<tr><td class="cell-title">{{ item.contract_no }}</td><td>{{ item.serial_no|default:"—" }}</td><td>{{ item.assignment_date|date:"d/m/Y"|default:"—" }}</td><td>{{ item.covered_programs|default:"—" }}</td><td class="n">{{ item.capacity|default:"—" }}</td><td>{{ item.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد أوامر إسناد.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+{% elif resource.slug == 'materials' %}
+<div data-modal-scope>
+  <section class="ana-card mt-18">
+    <div class="ana-card-head" data-modal-bar><div><h3>إصدارات المادة</h3><p>كل الإصدارات وحالتها واعتمادها</p></div></div>
+    <div data-embed-body>{% include 'partials/table.html' %}</div>
+  </section>
+  <section class="ana-card mt-18" data-embed data-src="{% url 'training:material_programs' object.pk %}" data-return="{{ request.path }}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
+    <div class="ana-card-head">
+      <div><h3>البرامج المرتبطة</h3><p>البرامج التدريبية التي تخدمها هذه المادة</p></div>
+      {% if can_manage_versions %}
+      <button type="button" class="btn btn-primary btn-sm" data-form-modal data-modal-title="ربط برامج بالمادة" data-url="{% url 'training:material_link_programs' object.pk %}">{% icon "plus" %} ربط برنامج</button>
+      {% endif %}
+    </div>
+    <div data-embed-body><div class="ta-center muted embed-loading">جارٍ تحميل البرامج…</div></div>
+  </section>
+  {% if can_manage_versions %}
+    <section class="form-card mt-18" data-modal="add-version"{% if edit_version %} data-modal-autopen{% endif %}>
+      <div class="form-card-head"><div class="titles"><h3>{% if edit_version %}تعديل الإصدار {{ edit_version.version_no }}{% else %}إضافة إصدار جديد{% endif %}</h3><p>{% if edit_version %}يمكن تعديل المسودات فقط قبل اعتمادها{% else %}يُحفظ الإصدار كمسودة حتى يتم اعتماده{% endif %}</p></div></div>
+      <form class="form-card-body form-grid" method="post" enctype="multipart/form-data">{% csrf_token %}
+        <input type="hidden" name="action" value="{% if edit_version %}update-version{% else %}add-version{% endif %}">
+        {% if edit_version %}<input type="hidden" name="version" value="{{ edit_version.pk }}">{% endif %}
+        <div class="field"><label>رقم الإصدار</label><input class="input" name="version_no" required value="{{ edit_version.version_no|default:'' }}"></div>
+        <div class="field"><label>تاريخ الإصدار</label><input class="input" type="date" name="issue_date" value="{{ edit_version.issue_date|date:'Y-m-d' }}"></div>
+        <div class="field full"><label>وصف التحديث</label><textarea class="input" name="update_description" rows="2">{{ edit_version.update_description|default:'' }}</textarea></div>
+        <div class="field full"><label>الملف</label><input class="input" type="file" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"><div class="field-hint">يمكن حفظ الإصدار كمسودة بدون ملف، لكن الملف إلزامي قبل الاعتماد.</div>{% if edit_version.file %}<label class="field-check"><input type="checkbox" name="remove_file" value="1"> حذف الملف المرفق الحالي ({{ edit_version.file.name|slice:'-40:' }})</label>{% endif %}</div>
+        <div class="form-actions">
+          {% if edit_version %}<a class="btn btn-ghost" href="{{ request.path }}">إلغاء</a>{% endif %}
+          <button class="btn btn-primary" type="submit">{% icon "upload" %} {% if edit_version %}حفظ الإصدار{% else %}إضافة الإصدار{% endif %}</button>
+        </div>
+      </form>
+    </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

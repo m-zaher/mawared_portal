@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "users" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'accounts:user_create' %}" data-form-modal data-modal-title="مستخدم جديد">{% icon "plus" %} مستخدم جديد</a>
+</div>
+{% include 'partials/table.html' %}
+{% endblock %}

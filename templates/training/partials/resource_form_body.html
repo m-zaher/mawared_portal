@@ -1,0 +1,78 @@
+{% load portal %}
+{# جسم نموذج الموارد المشترك — يُستخدم في صفحة النموذج الكاملة وفي نافذة المودال #}
+{% if form.non_field_errors %}
+  <div class="alert alert-error">{% icon "alert" %}<span>{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</span></div>
+{% endif %}
+<div class="form-card-body form-grid">
+  {% for field in form.visible_fields %}
+    {% if field.name|slice:':11' == 'unit_count_' %}
+    {% elif field.name == 'notes' and form.unit_fields %}
+    {% elif field.name in locked_names %}
+      <input type="hidden" name="{{ field.name }}" value="{{ field.value }}">
+      {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    {% else %}
+      <div class="field{% if 'textarea' in field.field.widget.attrs.class or 'wf-full' in field.field.widget.attrs.class or field.name == 'needs' %} full{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% elif field.field.submit_required %} <span class="req" title="مطلوب عند إرسال الاحتياج">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+  {% if form.is_reward_setting %}
+    <fieldset class="field full" data-reward-tiers><legend>شرائح الأيام</legend>
+      <p class="field-hint">سعر الشريحة التي يقع فيها عدد الأيام يُطبق على كل الأيام المحتسبة. العدد الزائد عن نهاية آخر شريحة يُستبعد.</p>
+      {% for error in form.day_tiers.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+      <div class="dtable-wrap"><table class="dtable"><thead><tr><th>من يوم</th><th>إلى يوم</th><th>قيمة اليوم</th><th></th></tr></thead><tbody data-reward-tier-rows>
+        {% for tier in form.reward_tiers %}<tr>
+          <td><input class="input" type="number" name="tier_from" min="1" max="31" value="{{ tier.from }}" aria-label="من يوم" required></td>
+          <td><input class="input" type="number" name="tier_to" min="1" max="31" value="{{ tier.to }}" aria-label="إلى يوم" required></td>
+          <td><input class="input" type="number" name="tier_rate" min="0.01" step="0.01" value="{{ tier.rate }}" aria-label="قيمة اليوم" required></td>
+          <td><button class="btn btn-ghost btn-sm" type="button" data-remove-reward-tier>حذف الشريحة</button></td>
+        </tr>{% endfor %}
+      </tbody></table></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-add-reward-tier>إضافة شريحة</button>
+    </fieldset>
+  {% endif %}
+  {% if form.is_group_form %}
+    <fieldset class="field full"><legend>توزيع المستهدف على الوحدات</legend>
+      <p class="field-hint group-units-hint">مجموع الأعداد يحدد سعة المجموعة تلقائيًا. اترك صفرًا للوحدة غير المشاركة.</p>
+      {% if form.available_group_units %}<div class="field"><label>إضافة وحدة إلى المجموعة</label><select class="select" data-add-group-unit><option value="">اختر وحدة...</option>{% for unit in form.available_group_units %}<option value="{{ unit.code }}">{{ unit.name }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="form-grid" data-group-unit-fields>{% for field in form.unit_fields %}
+        <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+          <div class="field-hint">{{ field.help_text }}</div>
+          {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}</div>
+    </fieldset>
+    {% if form.notes %}
+      {% with field=form.notes %}
+        <div class="field full">
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endwith %}
+    {% endif %}
+  {% endif %}
+  {% if day_editor %}{% include 'training/partials/day_sessions_editor.html' with day=day_editor %}{% endif %}
+  {% if show_change_reason %}
+    <div class="field full"><label for="id_change_reason">سبب التغيير <span class="req">*</span></label><input class="input" id="id_change_reason" name="change_reason" required maxlength="300"><div class="field-hint">سيُحفظ إصدار جديد للبرنامج ويعود إلى حالة المسودة حتى اعتماده.</div></div>
+  {% endif %}
+</div>
+<div class="form-card-body">
+  <div class="form-actions">
+    {% if need_form %}
+      <button type="submit" name="action" value="save" class="btn btn-ghost">{% icon "file" %} {{ need_save_label|default:'حفظ التعديلات' }}</button>
+      <button type="submit" name="action" value="submit" class="btn btn-primary">{% icon "upload" %} {{ need_submit_label|default:'حفظ وإرسال للمراجعة' }}</button>
+    {% else %}
+      <button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button>
+    {% endif %}
+    {% if modal %}
+      <button type="button" class="btn btn-ghost" data-modal-close>إلغاء</button>
+    {% else %}
+      <a class="btn btn-ghost" href="{{ back_url|default:'/' }}">إلغاء</a>
+    {% endif %}
+  </div>
+</div>

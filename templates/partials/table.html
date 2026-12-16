@@ -1,0 +1,141 @@
+{% load portal %}
+{% include 'partials/table_toolbar.html' %}
+<div class="dtable-wrap" data-dt-table>
+  <table class="dtable">
+    <thead>
+      <tr>
+        {% for col in table_columns %}
+          <th class="{% if col.align == 'end' %}n{% elif col.align == 'center' %}c{% endif %}">
+            {% if col.key == 'pick' %}<input type="checkbox" data-dt-select-all aria-label="تحديد كل صفوف الصفحة">{% endif %}
+            {% if col.sortable %}
+              <a class="dt-sort" href="?{% url_replace sort=col.key dir=col.next_dir %}" title="ترتيب حسب {{ col.label }}">
+                {{ col.label }}
+                <span class="dir">{% if col.sorted == 'asc' %}▲{% elif col.sorted == 'desc' %}▼{% else %}↕{% endif %}</span>
+              </a>
+            {% else %}{{ col.label }}{% endif %}
+          </th>
+        {% endfor %}
+      </tr>
+      {% include 'partials/table_filters.html' %}
+    </thead>
+    <tbody>
+      {% for row in table_rows %}
+        <tr{% if row.url %} class="clickable" data-row-url="{{ row.url }}"{% endif %}{% if row.modal %} data-row-modal="{{ row.modal }}" title="نقر مزدوج لفتح الإجراء السريع"{% endif %} data-record-id="{{ row.obj.pk }}" data-record-status="{{ row.obj.status|default:'' }}" data-plan-linked="{{ row.obj.review_blocked_by_plan|yesno:'1,0' }}"{% if table_reorder %} data-review-row{% endif %}>
+          {% for cell in row.cells %}
+            {% if cell.key == 'order' %}
+              <td class="c order-cell">
+                {% if table_reorder %}
+                  <button type="button" class="order-handle" data-order-handle draggable="true" aria-pressed="false" aria-label="إعادة ترتيب {{ row.obj.code }}. اضغط مسافة للالتقاط، ثم استخدم الأسهم، ومسافة للإفلات." title="اسحب أو استخدم لوحة المفاتيح">{% icon "grip" %}</button>
+                {% endif %}
+              </td>
+            {% elif cell.key == 'pick' %}
+              <td class="c">{% if cell.pick %}<input type="checkbox" name="{{ cell.pick_name }}" value="{{ row.obj.pk }}"{% if row.obj.pk in table_selected_ids %} checked{% endif %} aria-label="اختيار {{ row.obj.title|default:row.obj }}">{% endif %}</td>
+            {% elif cell.key == 'actions' %}
+              <td class="cell-actions">
+                {% if row.actions %}
+                  {% if table_actions_dropdown and row.actions|length > 2 %}
+                    <details class="actions-menu" name="table-row-actions">
+                      <summary class="btn btn-ghost btn-sm">{% icon "menu" %} الإجراءات</summary>
+                      <div class="actions-menu-list">
+                  {% else %}
+                    <div class="row-actions">
+                  {% endif %}
+                  {% for action in row.actions %}
+                    {% if action.post %}
+                      <form method="post" class="dt-act-form"{% if action.confirm %} data-confirm="{{ action.confirm }}"{% endif %}>
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="{{ action.post }}">
+                        {% for k, v in action.post_fields.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+                        {% if table_actions_dropdown %}
+                          <button type="submit" class="actions-menu-item {{ action.tone|default:'' }}">{% icon action.icon %} {{ action.label }}</button>
+                        {% elif action.show_label %}
+                          <button type="submit" class="btn btn-ghost btn-sm">{% icon action.icon %} {{ action.label }}</button>
+                        {% else %}
+                          <button type="submit" class="icon-btn sm {{ action.tone|default:'' }}" title="{{ action.title|default:action.label }}"
+                                  aria-label="{{ action.title|default:action.label }}">{% icon action.icon %}</button>
+                        {% endif %}
+                      </form>
+                    {% elif action.modal_open %}
+                      {% if table_actions_dropdown %}
+                        <button type="button" class="actions-menu-item" data-modal-open="{{ action.modal_open }}">{% icon action.icon %} {{ action.label }}</button>
+                      {% elif action.show_label %}
+                        <button type="button" class="btn btn-ghost btn-sm" data-modal-open="{{ action.modal_open }}">{% icon action.icon %} {{ action.label }}</button>
+                      {% else %}
+                        <button type="button" class="icon-btn sm" data-modal-open="{{ action.modal_open }}" title="{{ action.title|default:action.label }}"
+                                aria-label="{{ action.title|default:action.label }}">{% icon action.icon %}</button>
+                      {% endif %}
+                    {% else %}
+                      {% if table_actions_dropdown %}
+                        <a class="actions-menu-item {{ action.tone|default:'' }}" href="{{ action.url }}"
+                           {% if action.target %}target="{{ action.target }}" rel="noopener"{% endif %}
+                           {% if action.modal %}data-form-modal data-modal-title="{{ action.label }}"{% endif %}>{% icon action.icon %} {{ action.label }}</a>
+                      {% elif action.show_label %}
+                        <a class="btn btn-ghost btn-sm" href="{{ action.url }}"
+                           {% if action.target %}target="{{ action.target }}" rel="noopener"{% endif %}
+                           {% if action.modal %}data-form-modal data-modal-title="{{ action.label }}"{% endif %}>{% icon action.icon %} {{ action.label }}</a>
+                      {% else %}
+                        <a class="icon-btn sm {{ action.tone|default:'' }}" href="{{ action.url }}" title="{{ action.title|default:action.label }}"
+                           aria-label="{{ action.title|default:action.label }}"
+                           {% if action.target %}target="{{ action.target }}" rel="noopener"{% endif %}
+                           {% if action.modal %}data-form-modal data-modal-title="{{ action.label }}"{% endif %}>{% icon action.icon %}</a>
+                      {% endif %}
+                    {% endif %}
+                  {% endfor %}
+                  {% if table_actions_dropdown and row.actions|length > 2 %}
+                    </div>
+                  </details>
+                  {% else %}
+                    </div>
+                  {% endif %}
+                {% endif %}
+              </td>
+            {% else %}
+              <td class="{% if cell.align == 'end' %}n{% elif cell.align == 'center' %}c{% endif %}">
+                {% if cell.raw %}{{ cell.raw }}{% else %}
+                {% if cell.url %}<a class="cell-link" href="{{ cell.url }}">{% endif %}
+                  {% if cell.tone %}<span class="badge {{ cell.tone }}">{{ cell.value }}</span>{% else %}{{ cell.value }}{% endif %}
+                  {% if cell.sub %}<span class="cell-sub">{{ cell.sub }}</span>{% endif %}
+                {% if cell.url %}</a>{% endif %}
+                {% endif %}
+              </td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="{{ table_colspan }}" class="ta-center">
+            <div class="empty">
+              <div class="e-ico">{% icon "search" %}</div>
+              <b>لا توجد نتائج مطابقة</b>
+              <p>جرّب تغيير عبارة البحث أو إزالة بعض الفلاتر.</p>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="pagination">
+  <span class="count">{{ table_total }} سجل · صفحة {{ page_obj.number|default:1 }} من {{ page_obj.paginator.num_pages|default:1 }}</span>
+  <div class="pager">
+    {% if page_obj.has_previous %}
+      <a href="?{% url_replace page=page_obj.previous_page_number %}" title="السابق">{% icon "chevronright" %}</a>
+    {% else %}
+      <span class="off">{% icon "chevronright" %}</span>
+    {% endif %}
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+        <span class="on">{{ num }}</span>
+      {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+        <a href="?{% url_replace page=num %}">{{ num }}</a>
+      {% elif num == 2 or num == page_obj.paginator.num_pages|add:'-1' %}
+        <span class="off">…</span>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <a href="?{% url_replace page=page_obj.next_page_number %}" title="التالي">{% icon "chevronleft" %}</a>
+    {% else %}
+      <span class="off">{% icon "chevronleft" %}</span>
+    {% endif %}
+  </div>
+</div>

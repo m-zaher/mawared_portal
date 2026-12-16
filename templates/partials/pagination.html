@@ -1,0 +1,16 @@
+{% load portal %}
+{% if is_paginated %}
+  <nav class="pagination" aria-label="التنقل بين الصفحات">
+    {% if page_obj.has_previous %}
+      <a href="?{% url_replace page=page_obj.previous_page_number %}" title="السابق">{% icon "chevronright" %}</a>
+    {% else %}
+      <span class="step disabled">{% icon "chevronright" %}</span>
+    {% endif %}
+    <span class="meta">صفحة {{ page_obj.number }} من {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a href="?{% url_replace page=page_obj.next_page_number %}" title="التالي">{% icon "chevronleft" %}</a>
+    {% else %}
+      <span class="step disabled">{% icon "chevronleft" %}</span>
+    {% endif %}
+  </nav>
+{% endif %}

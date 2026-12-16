@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title|default:_('Administration') }} · موارد بلس{% endblock %}
+
+{% block extrastyle %}{{ block.super }}{% endblock %}
+
+{% block extrahead %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/admin.css' %}">{% endblock %}
+
+{% block bodyclass %}admin-brand{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <span class="brand-mark"><img src="{% static 'brand/mawared-plus-logo.svg' %}" alt=""></span>
+    <span class="brand-text">
+      <strong>موارد بلس</strong>
+      <small>إدارة المنظومة</small>
+    </span>
+  </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}
+<a class="admin-portal-link" href="{% url 'core:home' %}">العودة إلى البوابة</a>
+{% endblock %}
+
+{% block footer %}موارد بلس · لوحة الإدارة المتقدمة{% endblock %}

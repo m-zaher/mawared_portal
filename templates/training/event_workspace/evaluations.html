@@ -1,0 +1,35 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% include 'training/event_workspace/_sections_nav.html' %}
+      {% if workspace_section == 'links' %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>استبيانات التقييم المرتبطة</h3><p>{{ evaluation_links|length }} استبيان مرتبط — الجمهور وفترة الإتاحة</p></div>{% if can_link_evaluations %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="eval-link">{% icon "link" %} ربط استبيان تقييم</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الاستبيان...'  export_table='eval-links' %}
+        <p class="field-hint">سير العمل: اربط استبيانًا معتمدًا وحدد فترة إتاحته ← يُتاح للمتدرب أو المدير المباشر إلكترونيًا ← أو تُطبع استمارات ورقية بباركود وتُدخل ردودها يدويًا.</p>
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>الاستبيان</th><th>الجمهور</th><th>يفتح</th><th>يغلق</th><th>الاستمارات الورقية</th><th>نشط</th><th></th></tr></thead><tbody>{% for link in evaluation_links %}<tr><td class="cell-title">{{ link.template.name }}</td><td>{{ link.get_audience_display }}</td><td>{{ link.opens_at|date:"d/m/Y H:i"|default:"—" }}</td><td>{{ link.closes_at|date:"d/m/Y H:i"|default:"—" }}</td><td>{% if link.audience == 'Trainee' %}{% if link.paper_pending %}<span class="badge warn">{{ link.paper_pending }} بانتظار الإدخال</span>{% else %}<span class="badge ok">مكتملة</span>{% endif %}<span class="cell-sub">مطبوعة {{ link.paper_printed }} · مدخلة {{ link.paper_used }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td>{% if link.active %}<span class="badge ok">نعم</span>{% else %}<span class="badge muted">لا</span>{% endif %}</td><td class="cell-actions"><div class="row-actions">{% if link.audience == 'Trainee' and can_print_evaluations %}<a class="btn btn-ghost btn-sm" href="{% url 'training:evaluation_paper' %}?link={{ link.pk }}">{% icon "edit" %} إدخال الاستمارات</a><a class="btn btn-ghost btn-sm" href="{% url 'training:evaluation_paper_print' %}?link={{ link.pk }}">{% icon "print" %} الطباعة والدفعات</a>{% endif %}{% if can_link_evaluations %}<form method="post" action="{% url 'training:event_evaluation_unlink' event.pk link.pk %}" data-confirm="هل تريد إلغاء ربط استبيان التقييم من الحدث؟">{% csrf_token %}<button class="icon-btn sm danger" type="submit" title="إلغاء الربط" aria-label="إلغاء الربط">{% icon "trash" %}</button></form>{% endif %}</div></td></tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد استبيانات تقييم مرتبطة — اربط استبيانًا معتمدًا من زر «ربط استبيان تقييم» لبدء جمع التقييمات.</td></tr>{% endfor %}</tbody></table></div>
+      </section>
+      {% endif %}
+      {% if workspace_section == 'summary' %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>ملخص نتائج الاستبيانات</h3><p>{{ evaluation_summary|length }} استبيان بردود — عدد الردود ومتوسط القيم الرقمية</p></div></div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الاستبيان...'  export_table='eval-summary' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>الاستبيان</th><th>النوع</th><th>الردود</th><th>المتوسط</th></tr></thead>
+          <tbody>{% for item in evaluation_summary %}<tr><td class="cell-title"><a href="{% url 'training:evaluation_detail' item.template %}">{{ item.template__name }}</a></td><td>{{ item.type_label }}</td><td class="n">{{ item.responses }}</td><td class="n">{{ item.average|floatformat:2|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4" class="muted ta-center">لا توجد استجابات تقييم لهذا الحدث.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>
+      {% endif %}
+      {% if can_link_evaluations %}
+        <section class="form-card" data-modal="eval-link"><div class="form-card-head"><div class="titles"><h3>ربط استبيان تقييم</h3><p>اختر استبيانًا معتمدًا وحدد فترة الإتاحة</p></div></div>
+          <form class="form-card-body form-grid" method="post" action="{% url 'training:event_evaluation_link' event.pk %}">{% csrf_token %}
+            <div class="field"><label>الاستبيان</label><select class="select" name="template" required>{% for item in evaluation_templates %}<option value="{{ item.pk }}">{{ item.name }} — {{ item.get_type_display }}</option>{% empty %}<option value="">لا توجد نماذج معتمدة</option>{% endfor %}</select></div>
+            <div class="field"><label>الجمهور</label><select class="select" name="audience"><option value="Trainee">المتدرب</option><option value="Manager">المدير المباشر</option></select></div>
+            <div class="field"><label>يفتح في</label><input class="input" type="datetime-local" name="opens_at"></div>
+            <div class="field"><label>يغلق في</label><input class="input" type="datetime-local" name="closes_at"></div>
+            <div class="field full"><label class="field-check"><input type="checkbox" name="active" checked> نشط</label></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "link" %} ربط الاستبيان</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

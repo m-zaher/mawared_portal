@@ -1,0 +1,14 @@
+{% load portal %}
+{# نموذج عملية الحصر كجزء HTML — يُرجع عند ?modal=1 ليُحقن في النافذة المنبثقة #}
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate data-remote-form data-remote-meta>
+  <span hidden data-remote-title>{{ page_title }}</span><span hidden data-remote-subtitle>{{ page_subtitle }}</span>
+  {% csrf_token %}
+  {% if modal_next %}<input type="hidden" name="next" value="{{ modal_next }}">{% endif %}
+  {% include 'training/partials/survey_form_body.html' %}
+  <div class="form-card-body">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button>
+      <button type="button" class="btn btn-ghost" data-modal-close>إلغاء</button>
+    </div>
+  </div>
+</form>

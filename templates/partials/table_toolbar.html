@@ -1,0 +1,36 @@
+{% load portal %}
+<div class="dtoolbar">
+  <label class="search">
+    <span class="ico">{% icon "search" %}</span>
+    <input type="search" name="q" value="{{ search_term }}" placeholder="بحث في كل الأعمدة...">
+    {% if search_term %}<button type="button" class="dt-clear" data-dt-clear title="مسح البحث" aria-label="مسح البحث">{% icon "close" %}</button>{% endif %}
+  </label>
+  <button type="button" class="btn btn-ghost btn-sm" data-dt-submit>{% icon "filter" %} تصفية</button>
+  <button type="button" class="btn btn-ghost btn-sm{% if table_show_filters %} on{% endif %}" data-dt-toggle="filters" aria-expanded="{{ table_show_filters|yesno:'true,false' }}">
+    {% icon "filter" %} الفلاتر
+    {% if table_filter_count %}<span class="dt-badge">{{ table_filter_count }}</span>{% endif %}
+  </button>
+  {% if table_has_criteria %}<a class="btn btn-ghost btn-sm" href="{{ table_reset_url|default:request.path }}" data-dt-reset>{% icon "refresh" %} مسح</a>{% endif %}
+  <span class="grow"></span>
+  <div class="dt-menu dt-export">
+    <div class="dt-split">
+      <a class="btn btn-ghost btn-sm dt-print" href="{{ request.path }}?{% url_replace export='pdf' %}" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>
+      <button type="button" class="btn btn-ghost btn-sm dt-caret" data-dt-toggle="export" aria-label="خيارات التصدير" aria-expanded="false">{% icon "chevrondown" %}</button>
+    </div>
+    <div class="dt-export-menu" data-dt-panel="export" hidden>
+      <a href="{{ request.path }}?{% url_replace export='pdf' %}" target="_blank" rel="noopener">{% icon "file" %} طباعة / PDF</a>
+      <a href="{{ request.path }}?{% url_replace export='xlsx' %}">{% icon "download" %} تصدير Excel</a>
+      <a href="{{ request.path }}?{% url_replace export='csv' %}">{% icon "download" %} تصدير CSV</a>
+    </div>
+  </div>
+  <input type="hidden" name="sort" value="{{ sort_key }}">
+  <input type="hidden" name="dir" value="{{ sort_dir }}">
+  {% for name, value in table_extra_params.items %}<input type="hidden" data-dt-param name="{{ name }}" value="{{ value }}">{% endfor %}
+</div>
+{% if table_quick_filters %}
+<nav class="review-tabs" aria-label="فلاتر سريعة">
+  {% for item in table_quick_filters %}
+    <a class="review-tab {% if item.active %}active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}{% if item.count %}<b>{{ item.count }}</b>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endif %}

@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "settings" %}</span>
+  <div class="titles"><h3>إعدادات النظام</h3><p>القواعد الإدارية القابلة للتغيير وتطبيقها على المعاملات اللاحقة</p></div>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  {% for group, items in groups.items %}
+    <section class="form-card mt-18">
+      <div class="form-card-head"><div class="titles"><h3>{{ group }}</h3><p>{{ items|length }} إعداد</p></div></div>
+      <div class="form-card-body form-grid">
+        {% for setting in items %}
+          <div class="field{% if setting.value_type == 'json' %} full{% endif %}">
+            <label for="setting_{{ setting.pk }}">{{ setting.label|default:setting.key }}</label>
+            {% if setting.value_type == 'bool' %}
+              <label class="field-check"><input type="checkbox" name="setting_{{ setting.pk }}" id="setting_{{ setting.pk }}" {% if setting.as_python %}checked{% endif %}> {{ setting.description|default:"مفعّل" }}</label>
+            {% elif setting.value_type == 'int' %}
+              <input class="input" type="number" name="setting_{{ setting.pk }}" id="setting_{{ setting.pk }}" value="{{ setting.value }}" dir="ltr">
+            {% elif setting.value_type == 'json' %}
+              <textarea class="input textarea" name="setting_{{ setting.pk }}" id="setting_{{ setting.pk }}" rows="4" dir="ltr">{{ setting.value }}</textarea>
+            {% else %}
+              <input class="input" type="text" name="setting_{{ setting.pk }}" id="setting_{{ setting.pk }}" value="{{ setting.value }}">
+            {% endif %}
+            {% if setting.description %}<div class="field-hint">{{ setting.description }} · <code dir="ltr">{{ setting.key }}</code></div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% empty %}
+    <div class="empty"><div class="e-ico">{% icon "settings" %}</div><b>لا توجد إعدادات مسجلة</b><p>أضف الإعدادات من لوحة الإدارة أو أمر التهيئة.</p></div>
+  {% endfor %}
+  {% if groups %}
+    <div class="form-actions"><span class="grow"></span><button type="submit" class="btn btn-primary">{% icon "check" %} حفظ التغييرات</button></div>
+  {% endif %}
+</form>
+{% endblock %}

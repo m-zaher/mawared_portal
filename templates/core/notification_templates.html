@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "mail" %}</span>
+  <div class="titles"><h3>قوالب الإشعارات</h3><p>نصوص الرسائل والتنبيهات القابلة للإدارة</p></div>
+</div>
+
+<form method="post" action="{% url 'core:notifications_archive_stale' %}" data-confirm="أرشفة الإشعارات المنتهية والقديمة لجميع المستخدمين؟ لن تُؤرشف الإجراءات المفتوحة.">{% csrf_token %}<button class="btn btn-ghost" type="submit">أرشفة إشعارات النظام القديمة</button></form>
+<div data-modal-scope>
+  <section class="form-card" data-modal="tpl-form"{% if edit %} data-modal-autopen{% endif %}>
+    <div class="form-card-head"><div class="titles"><h3>{% if edit %}تعديل قالب{% else %}إضافة قالب{% endif %}</h3><p>المتغيرات بين أقواس مثل {event_name}. تُطبّق القوالب على الإجراءات المرتبطة بكودها؛ القالب الموقوف يستخدم النص الافتراضي.</p></div></div>
+    <form class="form-card-body form-grid" method="post">
+      {% csrf_token %}
+      {% if edit %}<input type="hidden" name="id" value="{{ edit.pk }}">{% endif %}
+      <div class="field"><label for="tpl-name">الاسم</label><input class="input" id="tpl-name" name="name" value="{{ edit.name|default:'' }}"></div>
+      <div class="field"><label for="tpl-channel">القناة</label>
+        <select class="select" id="tpl-channel" name="channel">
+          <option value="Portal" {% if edit.channel == 'Portal' %}selected{% endif %}>البوابة</option>
+          <option value="EmployeeApp" {% if edit.channel == 'EmployeeApp' %}selected{% endif %}>تطبيق العاملين</option>
+          <option value="Sms" {% if edit.channel == 'Sms' %}selected{% endif %}>رسالة نصية</option>
+          <option value="Email" {% if edit.channel == 'Email' %}selected{% endif %}>بريد إلكتروني</option>
+        </select>
+      </div>
+      <div class="field"><label for="tpl-vars">المتغيرات</label><input class="input" id="tpl-vars" name="variables" value="{{ edit.variables|default:'' }}" placeholder="{employee_name}, {event_name}"></div>
+      <div class="field full"><label for="tpl-subject">الموضوع</label><input class="input" id="tpl-subject" name="subject" value="{{ edit.subject|default:'' }}" required></div>
+      <div class="field full"><label for="tpl-body">النص</label><textarea class="input textarea" id="tpl-body" name="body" rows="7" required>{{ edit.body|default:'' }}</textarea></div>
+      <div class="field full"><label class="field-check"><input type="checkbox" name="is_active" {% if edit.is_active or not edit %}checked{% endif %}> نشط</label></div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% icon "check" %} حفظ القالب</button>{% if edit %}<a class="btn btn-ghost" href="{% url 'core:notification_templates' %}">إلغاء</a>{% endif %}</div>
+    </form>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head" data-modal-bar><div><h3>القوالب المسجلة</h3><p>{{ templates|length }} قالب</p></div></div>
+    <div class="dtable-wrap">
+      <table class="dtable">
+        <thead><tr><th>الكود</th><th>الاسم</th><th>القناة</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          {% for item in templates %}
+            <tr>
+              <td><code dir="ltr">{{ item.code }}</code></td>
+              <td class="cell-title">{{ item.name }}</td>
+              <td>{{ item.get_channel_display }}</td>
+              <td><span class="badge {% if item.is_active %}ok{% else %}muted{% endif %}">{% if item.is_active %}نشط{% else %}موقوف{% endif %}</span></td>
+              <td class="cell-actions"><a class="icon-btn sm" href="?edit={{ item.pk }}" title="تعديل">{% icon "edit" %}</a>
+                <form method="post" data-confirm="هل تريد حذف القالب {{ item.code }}؟">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ item.pk }}"><button class="icon-btn sm danger" type="submit" title="حذف" aria-label="حذف">{% icon "trash" %}</button></form></td>
+            </tr>
+          {% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد قوالب.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>تسليم الإشعارات الخارجية</h3><p>البريد والرسائل النصية تمر بمسار تسليم منفصل عن إشعارات البوابة، بحد أقصى {{ max_attempts }} محاولات لكل رسالة.</p></div>
+    <form method="post" action="{% url 'core:notification_dispatch' %}">{% csrf_token %}<button class="btn btn-primary btn-sm" type="submit">{% icon "upload" %} إرسال المعلّق ({{ pending_external }})</button></form>
+  </div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>المستلم</th><th>القناة</th><th>الموضوع</th><th>الحالة</th><th>المحاولات</th><th>الخطأ</th><th></th></tr></thead>
+    <tbody>{% for item in external_notifications %}<tr>
+      <td class="cell-title">{{ item.user.display_name }}<span class="cell-sub">{{ item.user.username }}</span></td>
+      <td>{{ item.get_channel_display }}</td>
+      <td>{{ item.title }}</td>
+      <td><span class="badge {% if item.status == 'Sent' %}ok{% elif item.status == 'Failed' %}danger{% else %}warn{% endif %}">{{ item.get_status_display }}</span></td>
+      <td class="n">{{ item.attempts }}</td>
+      <td>{{ item.error|default:"—" }}</td>
+      <td>{% if item.status != 'Sent' and item.attempts < max_attempts %}<form method="post" action="{% url 'core:notification_retry' item.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-sm" type="submit">{% icon "refresh" %} إعادة المحاولة</button></form>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد إشعارات خارجية.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

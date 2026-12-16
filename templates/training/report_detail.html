@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon report.icon %}</span>
+  <div class="titles"><h3>{{ report.title }}</h3><p>{{ report.description }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} تقارير التدريب</a>
+</div>
+
+{% if filter_error %}<div class="alert" role="alert">{{ filter_error }}</div>{% endif %}
+<p class="muted">التقارير التفصيلية تعرض حتى {{ detail_limit }} سجل مصدر. العدد والتصدير يخصان النتائج المعروضة؛ ضيّق الفترة عند بلوغ الحد.</p>
+
+<form class="report-filters" method="get" action="{{ request.path }}">
+  {% for field in filter_fields %}
+    <div class="field">
+      <label for="rf-{{ field.key }}">{{ field.label }}</label>
+      {% if field.type == 'select' %}
+        <select class="select" id="rf-{{ field.key }}" name="{{ field.key }}">
+          <option value="">الكل</option>
+          {% for option in field.options %}
+            <option value="{{ option.value }}" {% if option.value == field.value %}selected{% endif %}>{{ option.label }}</option>
+          {% endfor %}
+        </select>
+      {% elif field.type == 'date' %}
+        <input class="input" id="rf-{{ field.key }}" type="date" name="{{ field.key }}" value="{{ field.value }}">
+      {% else %}
+        <input class="input" id="rf-{{ field.key }}" type="text" name="{{ field.key }}" value="{{ field.value }}">
+      {% endif %}
+    </div>
+  {% endfor %}
+  <div class="report-filter-actions">
+    <button class="btn btn-primary" type="submit">{% icon "search" %} تطبيق</button>
+    <a class="btn btn-ghost" href="{{ request.path }}">{% icon "close" %} مسح</a>
+  </div>
+</form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const event = document.getElementById('rf-eventId');
+  const group = document.getElementById('rf-groupId');
+  if (event && group) event.addEventListener('change', function () {
+    group.value = '';
+    event.form.requestSubmit();
+  });
+});
+</script>
+
+<div class="report-summary">
+  <span class="badge ok">{{ total }} سجل</span>
+  {% for item in filters %}
+    <span class="badge muted">{{ item.label }}: {{ item.value }}</span>
+  {% endfor %}
+  <span class="grow"></span>
+  <a class="btn btn-ghost btn-sm" href="?{% url_replace export='csv' %}">{% icon "download" %} CSV</a>
+  <a class="btn btn-ghost btn-sm" href="?{% url_replace export='xlsx' %}">{% icon "download" %} Excel</a>
+  <a class="btn btn-ghost btn-sm" href="?{% url_replace export='pdf' %}">{% icon "file" %} PDF</a>
+</div>
+
+<div class="dtable-wrap">
+  <table class="dtable {% if wide %}dtable-wide{% endif %}">
+    <thead>
+      <tr>
+        {% for column in columns %}<th>{{ column }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          {% for cell in row.cells %}<td>{{ cell.value }}</td>{% endfor %}
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="{{ columns|length }}" class="ta-center">
+            <div class="empty">
+              <div class="e-ico">{% icon "search" %}</div>
+              <b>لا توجد نتائج مطابقة</b>
+              <p>جرّب تغيير الفلاتر المطبقة على التقرير.</p>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pagination">
+  <span class="count">{{ total }} سجل · صفحة {{ page_obj.number|default:1 }} من {{ page_obj.paginator.num_pages|default:1 }}</span>
+  <div class="pager">
+    {% if page_obj.has_previous %}
+      <a href="?{% url_replace page=page_obj.previous_page_number %}" title="السابق">{% icon "chevronright" %}</a>
+    {% else %}
+      <span class="off">{% icon "chevronright" %}</span>
+    {% endif %}
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+        <span class="on">{{ num }}</span>
+      {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+        <a href="?{% url_replace page=num %}">{{ num }}</a>
+      {% elif num == 2 or num == page_obj.paginator.num_pages|add:'-1' %}
+        <span class="off">…</span>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <a href="?{% url_replace page=page_obj.next_page_number %}" title="التالي">{% icon "chevronleft" %}</a>
+    {% else %}
+      <span class="off">{% icon "chevronleft" %}</span>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

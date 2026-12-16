@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="apa-intro">
+  {% include 'partials/breadcrumbs.html' %}
+  <div class="apa-intro-main">
+    <span class="apa-intro-ico">{% icon "settings" %}</span>
+    <div>
+      <h2>مركز إدارة النظام</h2>
+      <p>التحكم في المستخدمين والصلاحيات والبيانات المشتركة والتكامل</p>
+    </div>
+  </div>
+  <div class="apa-intro-side">
+    <a class="btn btn-ghost btn-sm" href="{% url 'core:apps' %}">{% icon "grid" %} مركز التطبيقات</a>
+  </div>
+</div>
+
+<div class="kpi-grid dash-kpis">
+  <a class="kpi" href="{% url 'accounts:users' %}"><div class="k-top"><span class="k-ico">{% icon "users" %}</span><div><div class="k-lbl">المستخدمون</div><div class="k-val">{{ stats.users }}</div></div></div><div class="k-foot"><span class="pill">حسابات البوابة</span></div></a>
+  <a class="kpi" href="{% url 'accounts:roles' %}"><div class="k-top"><span class="k-ico">{% icon "shield" %}</span><div><div class="k-lbl">الأدوار</div><div class="k-val">{{ stats.roles }}</div></div></div><div class="k-foot"><span class="pill">مصفوفة الصلاحيات</span></div></a>
+  <a class="kpi" href="{% url 'core:audit' %}"><div class="k-top"><span class="k-ico">{% icon "file" %}</span><div><div class="k-lbl">سجلات التدقيق</div><div class="k-val">{{ stats.audit }}</div></div></div><div class="k-foot"><span class="pill">كل العمليات</span></div></a>
+  <a class="kpi" href="{% url 'core:settings' %}"><div class="k-top"><span class="k-ico">{% icon "settings" %}</span><div><div class="k-lbl">إعدادات النظام</div><div class="k-val">{{ stats.settings }}</div></div></div><div class="k-foot"><span class="pill">قواعد قابلة للتغيير</span></div></a>
+</div>
+
+<div class="home-grid mt-18">
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>المستخدمون والصلاحيات</h3><p>إنشاء الحسابات وربطها بالأدوار والوحدات التنظيمية</p></div><a class="link-btn" href="{% url 'accounts:users' %}">إدارة {% icon "chevronleft" %}</a></div>
+    <div class="panel-body emp-rows">
+      <a class="emp-row" href="{% url 'accounts:users' %}"><span>المستخدمون</span><b>{{ stats.users }}</b></a>
+      <a class="emp-row" href="{% url 'accounts:roles' %}"><span>الأدوار</span><b>{{ stats.roles }}</b></a>
+      <a class="emp-row" href="{% url 'accounts:user_create' %}" data-form-modal data-modal-title="مستخدم جديد"><span>إضافة مستخدم</span><b>{% icon "plus" %}</b></a>
+      <a class="emp-row" href="{% url 'accounts:role_create' %}" data-form-modal data-modal-title="دور جديد"><span>إضافة دور</span><b>{% icon "plus" %}</b></a>
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>البيانات المشتركة</h3><p>القوائم المرجعية والجغرافيا وقوالب الرسائل</p></div></div>
+    <div class="panel-body emp-rows">
+      <a class="emp-row" href="{% url 'core:reference' %}"><span>القوائم المرجعية</span><b>{% icon "chevronleft" %}</b></a>
+      <a class="emp-row" href="{% url 'core:geography' %}"><span>المحافظات والمدن</span><b>{% icon "chevronleft" %}</b></a>
+      <a class="emp-row" href="{% url 'core:notification_templates' %}"><span>قوالب الإشعارات</span><b>{% icon "chevronleft" %}</b></a>
+      <a class="emp-row" href="{% url 'core:audit' %}"><span>سجل التدقيق</span><b>{{ stats.audit }}</b></a>
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>التكامل والعمليات</h3><p>حالة SAP والطوابير التشغيلية</p></div></div>
+    <div class="panel-body emp-rows">
+      <a class="emp-row" href="{% url 'core:integration' %}"><span>تكامل SAP</span><b>{% icon "link" %}</b></a>
+      <a class="emp-row" href="{% url 'workflow:queue' %}"><span>مهام دورات العمل</span><b>{{ stats.tasks }}</b></a>
+      <a class="emp-row" href="{% url 'selfservice:queue' %}"><span>طلبات بانتظار الاعتماد</span><b>{{ stats.pending }}</b></a>
+      <a class="emp-row" href="{% url 'training:events' %}"><span>الأحداث التدريبية</span><b>{{ stats.events }}</b></a>
+    </div>
+  </section>
+
+  {% if user.is_superuser %}
+    <section class="ana-card">
+      <div class="ana-card-head"><div><h3>إدارة جانغو المتقدمة</h3><p>الوصول المباشر إلى جداول البيانات لمدير النظام الأعلى</p></div></div>
+      <div class="panel-body">
+        <p class="form-hint">تُستخدم هذه الواجهة للصيانة المتقدمة فقط. كل العمليات تظل مسجلة في سجل التدقيق.</p>
+        <a class="btn btn-primary mt-18" href="/admin/">{% icon "settings" %} دخول إدارة جانغو</a>
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

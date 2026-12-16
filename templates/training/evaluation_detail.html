@@ -1,0 +1,281 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% load static %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "star" %}</span>
+  <div class="titles">
+    <h3>{{ template.name }}{% if template.archived %} <span class="badge muted">مؤرشف</span>{% endif %}</h3>
+    <p>{{ template.code }} · {{ template.get_type_display }} · {{ template.get_audience_display }} · إصدار {{ template.version_no }}</p>
+  </div>
+  {% if can_manage %}
+    <div class="page-head-actions">
+      {% if template.status == 'Draft' %}
+        <form method="post" data-confirm="هل تريد اعتماد الاستبيان وإتاحته للربط بالأحداث؟">{% csrf_token %}<input type="hidden" name="action" value="approve"><input type="hidden" name="tab" value="{{ tab }}"><button class="btn btn-primary btn-sm" type="submit">{% icon "check" %} اعتماد</button></form>
+      {% elif template.status == 'Approved' %}
+        <form method="post" data-confirm="هل تريد إيقاف الاستبيان؟ ستتوقف إتاحته للربط والأحداث الجديدة.">{% csrf_token %}<input type="hidden" name="action" value="stop"><input type="hidden" name="tab" value="{{ tab }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} إيقاف</button></form>
+      {% else %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate"><input type="hidden" name="tab" value="{{ tab }}"><button class="btn btn-primary btn-sm" type="submit">{% icon "check" %} تفعيل</button></form>
+      {% endif %}
+      <details class="actions-menu" name="eval-template-actions">
+        <summary class="btn btn-ghost btn-sm">{% icon "menu" %} إجراءات</summary>
+        <div class="actions-menu-list">
+          <a class="actions-menu-item" href="{% url 'training:evaluation_preview' template.pk %}">{% icon "eye" %} معاينة الاستبيان</a>
+          <a class="actions-menu-item" href="{% url 'training:evaluations' %}">{% icon "chevronright" %} كل الاستبيانات</a>
+          <button type="button" class="actions-menu-item" data-modal-open="template-form">{% icon "edit" %} تعديل البيانات</button>
+          <form method="post" data-confirm="إنشاء نسخة مسودة مستقلة من هذا الاستبيان؟">{% csrf_token %}<input type="hidden" name="action" value="copy"><input type="hidden" name="tab" value="{{ tab }}"><button class="actions-menu-item" type="submit">{% icon "copy" %} نسخ الاستبيان</button></form>
+          {% if template.archived %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="restore-template"><input type="hidden" name="tab" value="{{ tab }}"><button class="actions-menu-item" type="submit">{% icon "refresh" %} استعادة من الأرشيف</button></form>
+          {% elif not has_usage %}
+            <form method="post" data-confirm="أرشفة هذا الاستبيان غير المستخدم؟ يمكن استعادته لاحقًا من قائمة المؤرشفة.">{% csrf_token %}<input type="hidden" name="action" value="archive-template"><input type="hidden" name="tab" value="{{ tab }}"><button class="actions-menu-item" type="submit">{% icon "layers" %} أرشفة الاستبيان</button></form>
+            <form method="post" data-confirm="حذف هذا الاستبيان نهائيًا؟ لا يمكن التراجع، ولن يُحذف أي استبيان مرتبط بحدث أو له ردود.">{% csrf_token %}<input type="hidden" name="action" value="delete-template"><input type="hidden" name="tab" value="{{ tab }}"><button class="actions-menu-item" type="submit">{% icon "trash" %} حذف نهائي</button></form>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+  {% else %}
+    <div class="page-head-actions">
+      <span class="badge {% if template.status == 'Approved' %}ok{% elif template.status == 'Stopped' %}warn{% else %}muted{% endif %}">{{ template.get_status_display }}</span>
+      <a class="btn btn-ghost btn-sm" href="{% url 'training:evaluation_preview' template.pk %}">{% icon "eye" %} معاينة</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'training:evaluations' %}">{% icon "chevronright" %} الاستبيانات</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="meta-strip">
+  <span>{% icon "check" %} الحالة <b>{{ template.get_status_display }}</b></span>
+  <span>{% icon "list" %} الأسئلة <b>{{ questions_count }}</b></span>
+  <span>{% icon "layers" %} المجموعات <b>{{ groups|length }}</b></span>
+  <span>{% icon "star" %} الردود المسجلة <b>{{ responses_count }}</b></span>
+  <span>{% icon "calendar" %} الأحداث المرتبطة <b>{{ links|length }}</b></span>
+  <span>{% icon "clock" %} متاح من <b>{{ template.available_from|date:"d/m/Y"|default:"—" }}</b></span>
+</div>
+
+
+<div class="tabbar mt-18" role="tablist" aria-label="أقسام الاستبيان">
+  <a class="{% if tab == 'structure' %}on{% endif %}" href="?tab=structure"{% if tab == 'structure' %} aria-current="page"{% endif %}>{% icon "layers" %} الهيكل والأسئلة <span class="tab-badge">{{ questions_count }}</span></a>
+  <a class="{% if tab == 'links' %}on{% endif %}" href="?tab=links"{% if tab == 'links' %} aria-current="page"{% endif %}>{% icon "link" %} الأحداث المرتبطة <span class="tab-badge">{{ links|length }}</span></a>
+  <a class="{% if tab == 'history' %}on{% endif %}" href="?tab=history"{% if tab == 'history' %} aria-current="page"{% endif %}>{% icon "clock" %} السجل <span class="tab-badge">{{ versions|length }}</span></a>
+</div>
+
+{% if tab == 'structure' %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>المجموعات والأسئلة</h3><p>{% if can_manage %}اسحب الـ Grip للترتيب أو النقل بين المجموعات — يُحفظ تلقائيًا{% else %}ترتيب العرض كما سيظهر للمستخدم{% endif %}</p></div>
+    {% if can_manage %}<div class="toolbar-actions">
+      <label class="qsearch" title="بحث في نصوص الأسئلة">
+        <input class="input" type="search" data-qsearch placeholder="بحث في الأسئلة…">
+        <span class="qsearch-ico">{% icon "search" %}</span>
+      </label>
+      <button type="button" class="btn btn-ghost btn-sm" data-qgroups-toggle>طي الكل</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-open="question-form">{% icon "plus" %} سؤال</button>
+      <button type="button" class="btn btn-primary btn-sm" data-modal-open="group-form">{% icon "plus" %} مجموعة</button>
+    </div>{% endif %}
+  </div>
+  <div class="qgroups" id="qgroups">
+    {% for block in question_blocks %}
+      <section class="qgroup-card{% if not block.group %} loose{% endif %}{% if edit_question %}{% if block.group and edit_question.group_id == block.group.pk %} open{% endif %}{% if not block.group and not edit_question.group_id %} open{% endif %}{% endif %}" data-gid="{{ block.group.pk|default:'loose' }}"{% if can_manage and block.group %} data-gcard{% endif %}>
+        <header class="qgroup-head" role="button" tabindex="0" aria-expanded="false"{% if can_manage and block.group %} data-gdrag draggable="true"{% endif %}>
+          {% if can_manage and block.group %}<span class="drag-grip" title="اسحب لإعادة ترتيب المجموعات">{% icon "grip" %}</span>{% endif %}
+          <div class="qgroup-title">
+            <b>{% if block.group %}{{ block.group.title }}{% else %}أسئلة بدون مجموعة{% endif %}</b>
+            <span>{{ block.questions|length }} سؤال{% if not block.group %} · تظهر في نهاية الاستمارة{% endif %}</span>
+          </div>
+          <span class="qchev" aria-hidden="true">{% icon "chevrondown" %}</span>
+          {% if can_manage and block.group %}
+            <div class="qgroup-tools">
+              <button type="button" class="icon-btn sm" data-modal-open="question-form" data-modal-preset='{"group":"{{ block.group.pk }}"}' title="إضافة سؤال لهذه المجموعة" aria-label="إضافة سؤال لهذه المجموعة">{% icon "plus" %}</button>
+              <button type="button" class="icon-btn sm" data-modal-open="group-{{ block.group.pk }}" title="تعديل المجموعة" aria-label="تعديل المجموعة">{% icon "edit" %}</button>
+              <form class="inline-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="delete-group"><input type="hidden" name="group" value="{{ block.group.pk }}"><input type="hidden" name="tab" value="structure"><button class="icon-btn sm danger" type="submit" title="حذف المجموعة" aria-label="حذف المجموعة" data-confirm="هل تريد إزالة هذه المجموعة؟ ستبقى أسئلتها بدون مجموعة.">{% icon "trash" %}</button></form>
+            </div>
+          {% endif %}
+        </header>
+        <ul class="qlist" data-qlist>
+          {% for question in block.questions %}
+            <li class="qrow" data-qid="{{ question.pk }}">
+              {% if can_manage %}<span class="drag-grip qgrip" draggable="true" title="اسحب لإعادة الترتيب أو النقل لمجموعة أخرى">{% icon "grip" %}</span>{% endif %}
+              <span class="qnum">{{ question.number }}</span>
+              <div class="qmain">
+                <b>{{ question.text }}</b>
+                <span class="qmeta">{{ question.get_answer_type_display }}{% if question.answer_type == 'Choice' and question.option_list %} · {{ question.option_list|join:"، " }}{% elif question.answer_type == 'Number' %} · {{ question.min_value|default_if_none:"—" }} — {{ question.max_value|default_if_none:"—" }}{% endif %}</span>
+              </div>
+              {% if can_manage %}
+                <div class="qtools">
+                  <a class="icon-btn sm" href="?tab=structure&amp;edit={{ question.pk }}" title="تعديل السؤال" aria-label="تعديل السؤال">{% icon "edit" %}</a>
+                  <form class="inline-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="delete-question"><input type="hidden" name="question" value="{{ question.pk }}"><input type="hidden" name="tab" value="structure"><button class="icon-btn sm danger" type="submit" title="حذف السؤال" aria-label="حذف السؤال" data-confirm="هل تريد حذف السؤال؟ ستبقى إجاباته السابقة محفوظة بإصدارها.">{% icon "trash" %}</button></form>
+                </div>
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="qempty muted">لا توجد أسئلة في هذه المجموعة بعد.{% if can_manage %} أضف سؤالًا واخترها من حقل المجموعة.{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% empty %}
+      <p class="ta-center muted qgroups-empty">لا توجد أسئلة بعد.{% if can_manage %} أضف أول مجموعة ثم أسئلتها.{% endif %}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if tab == 'links' %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>الأحداث المرتبطة</h3><p>كل ارتباط يثبّت إصدارًا من الاستبيان — الطباعة والردود السابقة تحتفظ بإصدارها</p></div>
+    {% if can_link and template.status == 'Approved' %}<button type="button" class="btn btn-primary btn-sm" data-modal-open="link-add">{% icon "link" %} ربط حدث</button>{% elif can_link %}<span class="badge warn">اعتمد الاستبيان أولًا للربط</span>{% endif %}
+  </div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الحدث</th><th>البرنامج</th><th>الجمهور</th><th>يفتح</th><th>يغلق</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>
+      {% for link in links %}<tr>
+        <td class="cell-title">{{ link.event.code }} — {{ link.event.name }}</td>
+        <td>{{ link.event.program.name }}</td>
+        <td>{% if link.audience == 'Trainee' %}المتدرب{% else %}المدير المباشر{% endif %}</td>
+        <td>{{ link.opens_at|date:"d/m/Y H:i"|default:"—" }}</td>
+        <td>{{ link.closes_at|date:"d/m/Y H:i"|default:"—" }}</td>
+        <td class="n">{{ link.template_version.version_no|default:"—" }}{% if latest_version_no and link.template_version.version_no and link.template_version.version_no != latest_version_no %}<span class="badge warn" title="توجد نسخة أحدث من الاستبيان">قديم</span>{% endif %}</td>
+        <td><span class="badge {% if link.active %}ok{% else %}muted{% endif %}">{% if link.active %}نشط{% else %}موقوف{% endif %}</span></td>
+        <td class="cell-actions">
+          {% if can_manage or can_link %}
+            <div class="row-actions">
+              <button type="button" class="icon-btn sm" data-modal-open="link-{{ link.pk }}" title="تعديل الارتباط" aria-label="تعديل الارتباط">{% icon "edit" %}</button>
+              <form class="inline-form" method="post" data-confirm="حذف الارتباط؟ إن وُجدت استمارات أو ردود سيُوقف بدل الحذف.">{% csrf_token %}<input type="hidden" name="action" value="link-delete"><input type="hidden" name="link" value="{{ link.pk }}"><input type="hidden" name="tab" value="links"><button class="icon-btn sm danger" type="submit" title="حذف الارتباط" aria-label="حذف الارتباط">{% icon "trash" %}</button></form>
+            </div>
+          {% endif %}
+        </td>
+      </tr>{% empty %}
+        <tr><td colspan="8" class="muted ta-center">لا توجد أحداث مرتبطة بعد.{% if can_link and template.status == 'Approved' %} اربط الحدث من زر «ربط حدث».{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if tab == 'history' %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>سجل الإصدارات</h3><p>نسخة محفوظة تلقائيًا عند كل تعديل بعد الربط — الاستمارات والردود تحتفظ بإصدارها</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الإصدار</th><th>تاريخ الإصدار</th><th>بواسطة</th><th>سبب التعديل</th><th>الحالة</th><th>عدد الأسئلة</th></tr></thead>
+    <tbody>{% for version in versions %}<tr>
+      <td class="n">{{ version.version_no }}</td>
+      <td>{{ version.issue_date|date:"d/m/Y" }}</td>
+      <td>{{ version.created_by|default:"—" }}</td>
+      <td>{{ version.change_reason|default:"—" }}</td>
+      <td>{% if version.status == 'Approved' %}معتمد{% elif version.status == 'Stopped' %}متوقف{% elif version.status == 'Draft' %}مسودة{% else %}{{ version.status|default:"—" }}{% endif %}</td>
+      <td class="n">{{ version.questions_snapshot.questions|length }}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد إصدارات محفوظة بعد — تُنشر النسخ عند أول تعديل بعد ربط الحدث.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if can_manage %}
+  <section class="form-card" data-modal="template-form" data-modal-title="تعديل بيانات الاستبيان"{% if template_form_open %} data-modal-autopen{% endif %}>
+    <div class="form-card-head"><div class="titles"><h3>تعديل بيانات الاستبيان</h3><p>الاسم والنوع والجمهور وموعد الإتاحة والوصف</p></div></div>
+    <form class="form-card-body form-grid" method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="update-template"><input type="hidden" name="tab" value="{{ tab }}">
+      {% for field in template_form %}
+        <div class="field {% if field.name == 'description' %}full{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<p class="field-hint">{{ field.help_text }}</p>{% endif %}</div>
+      {% endfor %}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ البيانات</button></div>
+    </form>
+  </section>
+
+  <section class="form-card" data-modal="question-form" data-modal-title="{% if edit_question %}تعديل سؤال{% else %}إضافة سؤال{% endif %}"{% if edit_question or question_form_open %} data-modal-autopen{% endif %}>
+    <div class="form-card-head"><div class="titles"><h3>{% if edit_question %}تعديل سؤال{% else %}إضافة سؤال{% endif %}</h3><p>نوع الإجابة والاختيارات وحدود القيمة والمجموعة</p></div></div>
+    <form class="form-card-body form-grid" method="post" data-question-editor>{% csrf_token %}
+      <input type="hidden" name="action" value="{% if question_form.instance.pk %}update-question{% else %}add-question{% endif %}">
+      <input type="hidden" name="tab" value="structure">
+      {% if question_form.instance.pk %}<input type="hidden" name="question" value="{{ question_form.instance.pk }}">{% endif %}
+      {{ question_form.non_field_errors }}
+      {% for field in question_form %}
+        {% if field.name == 'options' %}
+          <div class="field full" data-question-field="options">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            <div class="option-editor" data-option-editor>
+              <div class="option-list" data-option-list>
+                {% for value in question_form.option_values %}
+                  <div class="option-row">
+                    <input class="input" type="text" value="{{ value }}" maxlength="200" placeholder="نص الاختيار" data-option-input>
+                    <button type="button" class="btn btn-ghost btn-sm" data-option-remove title="حذف الاختيار">{% icon "close" %}</button>
+                  </div>
+                {% endfor %}
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-option-add>{% icon "plus" %} إضافة اختيار</button>
+            </div>
+            {{ field.errors }}
+            {% if field.help_text %}<p class="field-hint">{{ field.help_text }}</p>{% endif %}
+          </div>
+        {% else %}
+          <div class="field {% if field.name == 'text' %}full{% endif %}" data-question-field="{{ field.name }}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<p class="field-hint">{{ field.help_text }}</p>{% endif %}</div>
+        {% endif %}
+      {% endfor %}
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">{% if edit_question %}حفظ التعديل{% else %}إضافة السؤال{% endif %}</button>
+        {% if edit_question %}<a class="btn btn-ghost" href="{% url 'training:evaluation_detail' template.pk %}?tab=structure">إلغاء</a>{% endif %}
+      </div>
+    </form>
+  </section>
+
+  <form class="form-card" method="post" data-modal="group-form" data-modal-title="إضافة مجموعة أسئلة">
+    {% csrf_token %}<input type="hidden" name="action" value="add-group"><input type="hidden" name="tab" value="structure">
+    <div class="form-card-head"><div class="titles"><h3>إضافة مجموعة أسئلة</h3><p>تجميع الأسئلة في أقسام مرتبة تظهر في الاستمارة</p></div></div>
+    <div class="form-card-body form-grid">
+      <div class="field full"><label>عنوان المجموعة</label><input class="input" name="title" required></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة مجموعة</button></div>
+    </div>
+  </form>
+
+  {% for group in groups %}
+    <section class="form-card" data-modal="group-{{ group.pk }}" data-modal-title="تعديل مجموعة أسئلة">
+      <div class="form-card-head"><div class="titles"><h3>تعديل مجموعة أسئلة</h3><p>{{ group.title }}</p></div></div>
+      <form class="form-card-body form-grid" method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="update-group"><input type="hidden" name="group" value="{{ group.pk }}"><input type="hidden" name="tab" value="structure">
+        <div class="field"><label>عنوان المجموعة</label><input class="input" name="title" value="{{ group.title }}" required></div>
+        <div class="field"><label>الترتيب</label><input class="input" type="number" name="sort_order" min="0" value="{{ group.sort_order }}"></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ</button></div>
+      </form>
+    </section>
+  {% endfor %}
+{% endif %}
+
+{% if tab == 'links' and can_link %}
+  {% if template.status == 'Approved' %}
+    <section class="form-card" data-modal="link-add" data-modal-title="ربط حدث بالاستبيان">
+      <div class="form-card-head"><div class="titles"><h3>ربط حدث بالاستبيان</h3><p>يُثبَّت الإصدار الحالي من الاستبيان على الارتباط</p></div></div>
+      <form class="form-card-body form-grid" method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="link-add"><input type="hidden" name="tab" value="links">
+        <div class="field full"><label>الحدث</label>
+          <select class="select" name="event" required>
+            <option value="">اختر الحدث</option>
+            {% for event in link_events %}<option value="{{ event.pk }}">{{ event.code }} — {{ event.name }} ({{ event.start_date|date:"d/m/Y" }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>الجمهور</label>
+          <select class="select" name="audience"><option value="Trainee">المتدرب</option><option value="Manager">المدير المباشر</option></select>
+        </div>
+        <div class="field"><label class="field-check field-check-offset"><input type="checkbox" name="active" checked> نشط فورًا</label></div>
+        <div class="field"><label>يفتح في</label><input class="input" type="datetime-local" name="opens_at"></div>
+        <div class="field"><label>يغلق في</label><input class="input" type="datetime-local" name="closes_at"></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "link" %} ربط الحدث</button></div>
+      </form>
+    </section>
+  {% endif %}
+  {% for link in links %}
+    <section class="form-card" data-modal="link-{{ link.pk }}" data-modal-title="تعديل ارتباط {{ link.event.code }}">
+      <div class="form-card-head"><div class="titles"><h3>تعديل ارتباط {{ link.event.code }}</h3><p>{{ link.event.name }} · {{ link.template_version.version_no|default:"—" }} · الإصدار المثبّت</p></div></div>
+      <form class="form-card-body form-grid" method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="link-update"><input type="hidden" name="link" value="{{ link.pk }}"><input type="hidden" name="tab" value="links">
+        <div class="field"><label>يفتح في</label><input class="input" type="datetime-local" name="opens_at" value="{{ link.opens_at|date:"Y-m-d\TH:i" }}"></div>
+        <div class="field"><label>يغلق في</label><input class="input" type="datetime-local" name="closes_at" value="{{ link.closes_at|date:"Y-m-d\TH:i" }}"></div>
+        <div class="field"><label class="field-check field-check-offset"><input type="checkbox" name="active"{% if link.active %} checked{% endif %}> نشط</label></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الارتباط</button></div>
+      </form>
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/evaluation-detail.js' %}?v={{ static_version }}" defer></script>
+{% endblock %}

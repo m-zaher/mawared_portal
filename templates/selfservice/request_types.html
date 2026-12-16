@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'file' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  <a class="btn btn-primary" href="{{ create_url }}" data-form-modal data-modal-title="نوع طلب جديد">{% icon "plus" %} إضافة نوع</a>
+</div>
+{% include 'partials/table.html' %}
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "award" %}</span>
+  <div class="titles"><h3>{{ row.code }} — {{ row.course_name }}</h3><p>{{ row.employee_name }} · {{ row.employee_file_number }} · {{ row.get_status_display }}</p></div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} الدورات الخارجية</a>
+    <a class="btn btn-ghost" href="{% url 'training:employee_trainings' row.employee_file_number %}">{% icon "user" %} سجل الموظف</a>
+    {% if can_edit %}
+      <a class="btn btn-primary" href="{% url 'training:external_training_edit' row.pk %}" data-form-modal data-modal-title="تعديل دورة خارجية">{% icon "edit" %} تعديل</a>
+    {% endif %}
+    {% if can_cancel %}
+      <form method="post" action="{% url 'training:external_training_cancel' row.pk %}" data-confirm="هل تريد إلغاء تسجيل هذه الدورة الخارجية؟">{% csrf_token %}
+        <button class="btn btn-ghost" type="submit">{% icon "ban" %} إلغاء التسجيل</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="detail-block">
+    <h4>بيانات الدورة</h4>
+    <div class="detail-cols">
+      <div class="detail-item"><span>اسم الدورة/البرنامج</span><b>{{ row.course_name }}</b></div>
+      <div class="detail-item"><span>الجهة المقدّمة</span><b>{{ row.provider|default:"—" }}</b></div>
+      <div class="detail-item"><span>التصنيف</span><b>{{ row.category.name }}</b></div>
+      <div class="detail-item"><span>تاريخ البدء</span><b>{{ row.start_date|date:"d/m/Y" }}</b></div>
+      <div class="detail-item"><span>تاريخ الانتهاء</span><b>{{ row.end_date|date:"d/m/Y" }}</b></div>
+      <div class="detail-item"><span>عدد الساعات</span><b>{{ row.duration_hours }}</b></div>
+      <div class="detail-item"><span>مكان انعقاد التدريب</span><b>{{ row.location|default:"—" }}</b></div>
+      <div class="detail-item"><span>طريقة التنفيذ</span><b>{{ row.get_delivery_mode_display }}</b></div>
+      <div class="detail-item"><span>النتيجة</span><b>{{ row.get_result_display }}</b></div>
+    </div>
+  </section>
+  <section class="detail-block">
+    <h4>بيانات الموظف والتسجيل</h4>
+    <div class="detail-cols">
+      <div class="detail-item"><span>الموظف</span><b>{{ row.employee_name }} — {{ row.employee_file_number }}</b></div>
+      <div class="detail-item"><span>الوظيفة</span><b>{{ row.job_title|default:"—" }}</b></div>
+      <div class="detail-item"><span>الوحدة</span><b>{{ row.org_unit_name|default:"—" }}</b></div>
+      <div class="detail-item"><span>الحالة</span><b><span class="badge {% if row.status == 'Approved' %}ok{% elif row.status == 'Rejected' %}danger{% else %}muted{% endif %}">{{ row.get_status_display }}</span></b></div>
+      <div class="detail-item"><span>سجّلها</span><b>{{ row.decision_by|default:"—" }} · {{ row.decision_at|date:"d/m/Y H:i"|default:"—" }}</b></div>
+      <div class="detail-item"><span>تاريخ التسجيل</span><b>{{ row.created_at|date:"d/m/Y H:i" }}</b></div>
+      {% if row.justification %}<div class="detail-item full"><span>المبرر</span><b class="pre-line">{{ row.justification }}</b></div>{% endif %}
+      {% if row.decision_notes %}<div class="detail-item full"><span>ملاحظات</span><b class="pre-line">{{ row.decision_notes }}</b></div>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

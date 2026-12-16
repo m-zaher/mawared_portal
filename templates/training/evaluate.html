@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "award" %}</span>
+  <div class="titles">
+    <h3>{{ link.template.name }}</h3>
+    <p>{{ link.event.code }} · {{ link.event.name }} · {{ link.template.get_audience_display }}</p>
+  </div>
+  <a class="btn btn-ghost" href="{% url 'training:my_evaluations' %}">{% icon "chevronright" %} رجوع</a>
+</div>
+
+{% if already_responded %}
+  <div class="alert alert-info">{% icon "check" %}<span>تم إرسال ردك على استبيان هذا الحدث مسبقًا.</span></div>
+{% endif %}
+
+<div class="grid-2">
+  <section class="detail-block">
+    <h4>بيانات الاستبيان</h4>
+    <div class="detail-cols">
+      <div class="detail-item"><span>الحدث</span><b>{{ link.event.code }} — {{ link.event.name }}</b></div>
+      <div class="detail-item"><span>البرنامج</span><b>{{ link.event.program.name }}</b></div>
+      {% if is_manager %}<div class="detail-item"><span>نطاق التقييم</span><b>تقييم المدير المباشر للحدث</b></div>{% endif %}
+      <div class="detail-item"><span>المجموعة</span><b>{{ group.name }}</b></div>
+      <div class="detail-item"><span>فترة التنفيذ</span><b>{{ link.event.start_date|date:"d/m/Y" }} — {{ link.event.end_date|date:"d/m/Y" }}</b></div>
+      <div class="detail-item"><span>فترة الاستبيان</span><b>{% if link.opens_at %}{{ link.opens_at|date:"d/m/Y H:i" }}{% else %}مفتوح{% endif %} / {% if link.closes_at %}{{ link.closes_at|date:"d/m/Y H:i" }}{% else %}مفتوح{% endif %}</b></div>
+    </div>
+  </section>
+</div>
+
+<form method="post" class="form-card mt-18">
+  {% csrf_token %}
+  <div class="form-card-head">
+    <div class="titles">
+      <h3>أسئلة الاستبيان</h3>
+      <p>أجب على الأسئلة التي تنطبق على تجربتك في البرنامج</p>
+    </div>
+  </div>
+  <div class="form-card-body">
+    {% if question_groups %}
+      {% include 'training/partials/_eval_questions.html' with disabled=already_responded %}
+    {% else %}
+      <div class="empty">
+        <div class="e-ico">{% icon "award" %}</div>
+        <b>لا توجد أسئلة في هذا الاستبيان</b>
+        <p>لم تُضف أسئلة إلى استبيان التقييم بعد.</p>
+      </div>
+    {% endif %}
+  </div>
+  <div class="form-card-foot">
+    {% if not is_manager %}
+      <label class="field-check eval-anon-option"><input type="checkbox" name="anonymous"> إرسال الرد مجهولًا — لن يظهر اسمك في تقارير الردود</label>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'training:my_evaluations' %}">إلغاء</a>
+    <button class="btn btn-primary" type="submit" {% if already_responded %}disabled{% endif %}>
+      {% icon "check" %} إرسال الرد
+    </button>
+  </div>
+</form>
+{% endblock %}

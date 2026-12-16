@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="geo-page">
+  <div class="geo-hero">
+    <span class="gh-ico">{% icon "globe" %}</span>
+    <div class="gh-text"><h2>المحافظات والمدن</h2><p>البيانات الجغرافية التي تعتمد عليها مراكز التدريب والقاعات في كل شاشات المنظومة.</p></div>
+    <div class="gh-side">
+      <span class="gh-chip">{% icon "pin" %} {{ governorates|length }} محافظة</span>
+      <span class="gh-chip gold">{% icon "building" %} {{ selected_governorate.cities.count|default:0 }} مدينة</span>
+    </div>
+  </div>
+
+  <div class="geo-grid">
+    <section class="card geo-list" data-modal-scope>
+      <div class="card-head" data-modal-bar><div><h3>المحافظات</h3><p>اختر محافظة لعرض مدنها</p></div></div>
+      <div class="geo-items">
+        {% for gov in governorates %}
+          <a class="gov{% if selected_governorate.pk == gov.pk %} on{% endif %}" href="?gov={{ gov.pk }}">
+            <span class="gov-badge">{{ gov.name|first }}</span>
+            <span class="gov-info"><b>{{ gov.name }}</b><span class="gov-code" dir="ltr">{{ gov.code }}</span></span>
+            <span class="gov-count">{{ gov.city_count }} <small>مدينة</small></span>
+          </a>
+        {% empty %}
+          <div class="geo-empty">لا توجد محافظات مسجلة بعد.</div>
+        {% endfor %}
+      </div>
+      <form class="form-card-body form-grid" method="post" data-modal="gov-add" data-modal-title="إضافة محافظة">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="governorate">
+        <div class="field"><label for="gov-name">اسم المحافظة</label><input class="input" id="gov-name" name="name" placeholder="القاهرة" required></div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">{% icon "plus" %} إضافة محافظة</button></div>
+      </form>
+    </section>
+
+    <section class="card geo-main" data-modal-scope>
+      <div class="card-head" data-modal-bar>
+        <div>
+          <h3>مدن {{ selected_governorate.name|default:"—" }}</h3>
+          <p>المدن التابعة للمحافظة المختارة</p>
+        </div>
+      </div>
+      {% if selected_governorate %}
+        <div class="city-grid">
+          {% for city in cities %}
+            <div class="city-card">
+              <div class="cc-top"><span class="cc-ico">{% icon "pin" %}</span><b>{{ city.name }}</b></div>
+              <div class="cc-foot">
+                <span class="cc-gov">{% icon "globe" %} {{ selected_governorate.name }}</span>
+                <form method="post" data-confirm="هل تريد حذف المدينة؟">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete_city">
+                  <input type="hidden" name="id" value="{{ city.pk }}">
+                  <button type="submit" class="icon-btn sm danger" title="حذف">{% icon "trash" %}</button>
+                </form>
+              </div>
+            </div>
+          {% empty %}
+            <div class="geo-empty">لا توجد مدن لهذه المحافظة.</div>
+          {% endfor %}
+        </div>
+        <form class="form-card-body form-grid" method="post" data-modal="city-add" data-modal-title="إضافة مدينة إلى {{ selected_governorate.name }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="city">
+          <input type="hidden" name="governorate" value="{{ selected_governorate.pk }}">
+          <div class="field"><label for="city-name">اسم المدينة</label><input class="input" id="city-name" name="name" placeholder="مدينة نصر" required></div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm">{% icon "plus" %} إضافة مدينة</button></div>
+        </form>
+      {% else %}
+        <div class="geo-placeholder"><span class="gp-ico">{% icon "globe" %}</span><b>ابدأ بإضافة محافظة</b><p>أضف المحافظات أولًا ثم أضف مدنها لتستخدمها مراكز التدريب.</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'edit' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  {% if back_url %}<div class="page-head-actions"><a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a></div>{% endif %}
+</div>
+
+
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate>
+  {% csrf_token %}
+  {% if event %}{% include 'training/_event_facts.html' %}{% endif %}
+  {% include 'training/partials/resource_form_body.html' %}
+</form>
+{% endblock %}

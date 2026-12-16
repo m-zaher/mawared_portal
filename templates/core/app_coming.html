@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon app.icon %}</span>
+  <div class="titles"><h3>{{ app.name_ar }}</h3><p>{{ app.description }}</p></div>
+  <a class="btn btn-ghost" href="{% url 'core:apps' %}">{% icon "chevronright" %} مركز التطبيقات</a>
+</div>
+
+<div class="empty">
+  <div class="e-ico">{% icon "clock" %}</div>
+  <b>{{ app.name_ar }} قيد التطوير</b>
+  <p>سيتم إتاحة هذا التطبيق بنفس أسلوب موديول التدريب في مرحلة لاحقة. يمكنك حاليًا استخدام تطبيق التدريب وإدارة النظام.</p>
+  <a class="btn btn-primary" href="{% url 'training:dashboard' %}">{% icon "cap" %} الدخول إلى التدريب</a>
+</div>
+{% endblock %}

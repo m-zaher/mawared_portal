@@ -1,0 +1,39 @@
+{% load static portal %}<!doctype html>
+<html lang="ar" dir="rtl" data-theme="{{ theme|default:'light' }}" data-csp-nonce="{{ request.csp_nonce }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#087f5b">
+  <title>{% block title %}{{ page_title|default:'بوابة موارد بلس' }}{% endblock %} · موارد بلس</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'brand/mawared-plus-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v={{ static_version }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="shell{% if nav_collapsed %} collapsed{% endif %}" id="shell">
+  {% include 'partials/sidebar.html' %}
+  <div class="drawer-scrim" id="drawer-scrim" hidden></div>
+
+  <div class="main">
+    {% include 'partials/topbar.html' %}
+    <main class="content">
+      {% block breadcrumbs %}{% include 'partials/breadcrumbs.html' %}{% endblock %}
+      {% include 'partials/messages.html' %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <button type="button" class="back-to-top" id="back-to-top" title="العودة إلى أعلى الصفحة" aria-label="العودة إلى أعلى الصفحة">
+    {% icon "up" %}
+  </button>
+</div>
+<script src="{% static 'js/app.js' %}?v={{ static_version }}" defer></script>
+<script src="{% static 'js/selects.js' %}?v={{ static_version }}" defer></script>
+<script src="{% static 'js/person-picker.js' %}?v={{ static_version }}" defer></script>
+<script src="{% static 'js/org-picker.js' %}?v={{ static_version }}" defer></script>
+<script src="{% static 'js/table.js' %}?v={{ static_version }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

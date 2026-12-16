@@ -1,0 +1,21 @@
+{% load portal %}
+{% if breadcrumbs %}
+<nav class="page-crumbs" aria-label="مسار التنقل">
+  {% if not hide_breadcrumb_back and breadcrumb_back and breadcrumb_back.url %}
+    <a class="pc-back" href="{{ breadcrumb_back.url }}" title="رجوع إلى {{ breadcrumb_back.label }}"
+      aria-label="رجوع إلى {{ breadcrumb_back.label }}">{% icon "chevronright" %}</a>
+  {% endif %}
+  {% for crumb in breadcrumbs %}
+    {% if forloop.first %}
+      <a class="pc-home" href="{{ crumb.url|default:'/' }}" title="{{ crumb.label }}">{{ crumb.label }}</a>
+    {% else %}
+      <span class="pc-sep" aria-hidden="true"></span>
+      {% if crumb.url and not forloop.last %}
+        <a href="{{ crumb.url }}">{{ crumb.label }}</a>
+      {% else %}
+        <span class="pc-current">{{ crumb.label }}</span>
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}

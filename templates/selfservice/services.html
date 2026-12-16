@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "grid" %}</span>
+  <div class="titles"><h3>دليل الخدمات الإلكترونية</h3><p>كل الخدمات المتاحة لك — استخدم النجمة لإضافتها إلى خدمة الرئيسية</p></div>
+  <a class="btn btn-primary" href="{% url 'selfservice:create' %}" data-form-modal data-modal-title="تقديم طلب">{% icon "plus" %} تقديم طلب</a>
+</div>
+
+<div class="svc-grid">
+  {% for service in services %}
+    <div class="svc{% if service.status != 'available' %} soon{% endif %}">
+      <form method="post" action="{% url 'selfservice:services' %}">
+        {% csrf_token %}
+        <input type="hidden" name="favorite" value="{{ service.code }}">
+        <button type="submit" class="fav-star{% if service.favorite %} on{% endif %}" title="إضافة/إزالة من المفضلة" aria-label="إضافة/إزالة من المفضلة">{% icon "star" %}</button>
+      </form>
+      <span class="sv-ico">{% icon service.icon %}</span>
+      <b>{{ service.name_ar }}</b>
+      <p>{{ service.description }}</p>
+      <div class="sv-foot">
+        <span class="badge {% if service.status == 'available' %}ok{% elif service.status == 'wip' %}warn{% else %}muted{% endif %}">{{ service.status_label }}</span>
+        <span class="t-code">{{ service.category_label }}</span>
+      </div>
+      {% if service.url %}<a class="sv-link" href="{{ service.url }}" aria-label="{{ service.name_ar }}"></a>{% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

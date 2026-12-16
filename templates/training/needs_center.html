@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% load static %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'list' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+</div>
+
+<div class="tabbar" role="tablist" aria-label="حالات مراجعة الاحتياجات">
+  <a class="{% if review_tab == 'pending' %}on{% endif %}" href="?tab=pending" role="tab" aria-selected="{% if review_tab == 'pending' %}true{% else %}false{% endif %}">
+    {% icon "clock" %} <span>مطلوب مراجعة</span> <b>{{ review_stats.pending }}</b>
+  </a>
+  <a class="{% if review_tab == 'reviewed' %}on{% endif %}" href="?tab=reviewed" role="tab" aria-selected="{% if review_tab == 'reviewed' %}true{% else %}false{% endif %}">
+    {% icon "check" %} <span>تمت المراجعة</span> <b>{{ review_stats.reviewed }}</b>
+  </a>
+  <a class="{% if review_tab == 'all' %}on{% endif %}" href="?tab=all" role="tab" aria-selected="{% if review_tab == 'all' %}true{% else %}false{% endif %}">
+    {% icon "list" %} <span>الكل</span> <b>{{ review_stats.total }}</b>
+  </a>
+</div>
+
+<form method="post" id="need-review-form" class="mt-18">
+  {% csrf_token %}
+  <input type="hidden" name="review_order_ids" id="review-order-ids" value="{{ review_order_ids }}">
+  {% if table_reorder %}<p class="sr-only" id="review-order-live" role="status" aria-live="polite"></p>{% endif %}
+  {% include 'partials/table.html' %}
+</form>
+
+{% for row in table_rows %}
+  {% if row.obj.status == 'PendingReview' %}
+    {% with need=row.obj %}
+    <section class="form-card" data-modal="review-need-{{ need.pk }}" data-modal-wide>
+      <div class="form-card-head"><div class="titles"><h3>مراجعة {{ need.code }}</h3><p>{{ need.title }} — {{ need.org_unit_name }} · {{ need.cycle.name }}</p></div></div>
+      <div class="form-card-body">
+        {% with review_actions="approve,return,exclude" review_programs=need.review_program_options %}
+          {% include 'training/partials/review_decision_form.html' %}
+        {% endwith %}
+      </div>
+    </section>
+    {% endwith %}
+  {% endif %}
+  {% if row.obj.status == 'Approved' or row.obj.status == 'NeedReturned' or row.obj.status == 'NeedInquiry' or row.obj.status == 'NeedExcluded' %}
+    {% if not row.obj.review_blocked_by_plan %}
+      <section class="form-card" data-modal="undo-need-{{ row.obj.pk }}">
+        <div class="form-card-head"><div class="titles"><h3>التراجع عن مراجعة {{ row.obj.code }}</h3><p>سيعود الاحتياج إلى قائمة المراجعة وتُمسح نتيجة القبول والأولوية النهائية.</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="سيتم التراجع عن نتيجة المراجعة وإعادة الاحتياج إلى قائمة المراجعة. متابعة؟">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="undo-review-one">
+          <input type="hidden" name="need" value="{{ row.obj.pk }}">
+          <div class="field"><label for="undo-reason-{{ row.obj.pk }}">سبب التراجع</label><textarea class="input textarea" id="undo-reason-{{ row.obj.pk }}" name="reason" rows="3" maxlength="1000" required placeholder="اكتب سببًا واضحًا يظهر في سجل التدقيق"></textarea></div>
+          <div class="form-actions"><button class="btn btn-ghost" type="submit">{% icon "refresh" %} تراجع عن المراجعة</button></div>
+        </form>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/needs-center.js' %}?v={{ static_version }}" defer></script>
+{% endblock %}

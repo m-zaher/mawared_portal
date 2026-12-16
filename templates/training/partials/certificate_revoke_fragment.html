@@ -1,0 +1,18 @@
+{% load portal %}
+{# نموذج إلغاء شهادة كجزء HTML فقط — يُرجع عند ?modal=1 ليُحقن في النافذة المنبثقة #}
+{% if certificate.revoked %}
+<div class="alert alert-warning">{% icon "alert" %}<span>الشهادة ملغاة بالفعل بتاريخ {{ certificate.revoked_at|date:"d/m/Y H:i" }} — {{ certificate.revoke_reason }}</span></div>
+{% else %}
+<form method="post" action="{{ request.get_full_path }}" class="form-card" novalidate data-remote-form>
+  {% csrf_token %}
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+  <div class="alert alert-warning">{% icon "alert" %}<span>إلغاء الشهادة {{ certificate.code }} ({{ certificate.employee_name }}) نهائي ولا يمكن التراجع عنه، ويُوقف التحقق منها برقمها.</span></div>
+  {% if form_error %}<div class="alert alert-error">{{ form_error }}</div>{% endif %}
+  <div class="field"><label for="revoke-reason">سبب الإلغاء</label><textarea class="input textarea" id="revoke-reason" name="reason" rows="3" required maxlength="400"></textarea></div>
+  <p class="field-hint">يُسجل في سجل التدقيق ويُبلّغ به الموظف.</p>
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" data-modal-close>تراجع</button>
+    <button class="btn btn-danger" type="submit">{% icon "ban" %} تأكيد إلغاء الشهادة</button>
+  </div>
+</form>
+{% endif %}

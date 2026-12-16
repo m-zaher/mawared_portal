@@ -1,0 +1,65 @@
+{% load portal %}
+<header class="topbar">
+  <button class="icon-btn" id="nav-toggle" type="button" title="القائمة" aria-label="القائمة">{% icon "menu" %}</button>
+
+  <div class="page-title">
+    <h2>{{ screen_title|default:page_title|default:'الرئيسية' }}</h2>
+    {% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}
+  </div>
+
+  <div class="top-actions">
+    <div class="app-switch">
+      <a class="app-chip" href="{{ app_switcher.url }}" title="{{ app_switcher.label }}">
+        {% icon app_switcher.icon %}<span class="chip-lbl">{{ app_switcher.label }}</span>
+      </a>
+    </div>
+
+    <div class="nc-wrap">
+      <button type="button" class="icon-btn bell-btn{% if unread_notifications %} has{% endif %}" id="bell-toggle" aria-controls="bell-panel"
+        title="الإشعارات والمهام" aria-label="الإشعارات والمهام" aria-expanded="false">
+        {% icon "bell" %}
+        {% if unread_notifications %}<span class="bell-badge">{{ unread_notifications }}</span>{% endif %}
+      </button>
+      <noscript><a href="{% url 'core:notifications' %}">الإشعارات</a></noscript>
+      <div class="menu-scrim" id="bell-scrim" hidden></div>
+      <div class="nc-panel" id="bell-panel" data-feed-url="{% url 'core:notification_feed' %}" hidden>
+        {% include 'partials/notification_bell.html' %}
+      </div>
+    </div>
+
+    <button class="icon-btn" id="theme-toggle" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">
+      <span class="theme-moon">{% icon "moon" %}</span>
+      <span class="theme-sun">{% icon "sun" %}</span>
+    </button>
+
+    <div class="user-menu-wrap">
+      <button type="button" class="user-chip" id="user-toggle" aria-expanded="false">
+        <span class="avatar">{{ user.initials }}</span>
+        <div class="u-meta">
+          <div class="u-name">{{ user.display_name }}</div>
+          <div class="u-role">{{ user.primary_role.name|default:"مستخدم" }}</div>
+        </div>
+        <span class="u-caret">{% icon "chevrondown" %}</span>
+      </button>
+      <div class="menu-scrim" id="user-scrim" hidden></div>
+      <div class="user-drop" id="user-drop" hidden>
+        <div class="ud-head">
+          <span class="avatar">{{ user.initials }}</span>
+          <div>
+            <b>{{ user.display_name }}</b>
+            <span>{{ user.username }} · {{ user.primary_role.name|default:"مستخدم" }}</span>
+          </div>
+        </div>
+        <a class="ud-item" href="{% url 'core:profile' %}">{% icon "user" %} الملف الشخصي</a>
+        <a class="ud-item" href="{% url 'accounts:password' %}">{% icon "shield" %} تغيير كلمة المرور</a>
+        {% if user.is_superuser %}
+          <a class="ud-item" href="/admin/">{% icon "settings" %} إدارة جانغو المتقدمة</a>
+        {% endif %}
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="ud-item danger">{% icon "logout" %} تسجيل الخروج</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</header>

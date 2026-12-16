@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "users" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ certificates_url }}">{% icon "award" %} كل الشهادات</a>
+    <a class="btn btn-ghost" href="{{ verify_url }}">{% icon "shield" %} التحقق من شهادة</a>
+  </div>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>البحث عن موظف</h3><p>اختر الموظف من دليل SAP لعرض سجله التدريبي الكامل</p></div>
+  </div>
+  <form method="get" action="{% url 'training:employee_records' %}" class="form-grid" id="employee-record-form">
+    <div class="field">
+      <label>الموظف <span class="req">*</span></label>
+      <input class="input" type="text" name="file_number" autocomplete="off" required
+             placeholder="ابحث بالاسم أو الرقم الوظيفي في SAP...">
+      <input type="hidden" name="full_name">
+      <small class="muted">يُفتح سجل الموظف تلقائيًا عند الاختيار — ويشمل الدورات المسجلة والنتائج والشهادات القابلة للطباعة.</small>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{% icon "search" %} فتح السجل</button>
+    </div>
+  </form>
+</section>
+
+<script>
+document.getElementById('employee-record-form').addEventListener('submit', function (event) {
+  var input = this.querySelector('[name="file_number"]');
+  if (input && !input.value.trim()) { event.preventDefault(); }
+});
+/* اختيار موظف من منتقي SAP يفتح سجله فورًا */
+document.querySelector('#employee-record-form [name="file_number"]').addEventListener('change', function () {
+  if (this.value.trim()) { this.form.submit(); }
+});
+</script>
+{% endblock %}

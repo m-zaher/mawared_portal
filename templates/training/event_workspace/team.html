@@ -1,0 +1,37 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% for group in groups %}
+        <section class="ana-card">
+          <div class="ana-card-head">
+            <div><h3>{{ group.name }}</h3><p>{{ group.trainers.count }} مدرب · {{ group.coordinators.count }} منسق</p></div>
+            {% if item_permissions.trainer or item_permissions.coordinator %}<div class="toolbar-actions">
+              {% if item_permissions.trainer %}<button type="button" class="btn btn-primary btn-sm" data-modal-open="add-trainer" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "plus" %} إضافة مدرب</button>{% endif %}
+              {% if item_permissions.coordinator %}<button type="button" class="btn btn-ghost btn-sm" data-modal-open="add-coordinator" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "plus" %} إضافة منسق</button>{% endif %}
+            </div>{% endif %}
+          </div>
+          <div class="panel-body detail-grid">
+            <section class="detail-block"><h4>المدربون</h4><div class="detail-cols">{% for item in group.trainers.all %}<div class="detail-item"><span>{{ item.trainer_name|default:item.trainer.full_name }}</span><div class="row-actions"><b>{{ item.trainer.get_trainer_type_display }} · {{ item.calculated_hours }} ساعة · {{ item.get_confirmation_status_display }}</b>{% if item_permissions.trainer %}{% include 'training/_event_item_actions.html' with event=event item_type='trainer' item=item %}{% endif %}</div></div>{% empty %}<span class="meta">لا يوجد مدربون.</span>{% endfor %}</div></section>
+            <section class="detail-block"><h4>المنسقون</h4><div class="detail-cols">{% for item in group.coordinators.all %}<div class="detail-item"><span>{{ item.name|default:item.coordinator.full_name }}</span><div class="row-actions"><b>{{ item.get_role_display }} · {{ item.calculated_hours }} ساعة</b>{% if item_permissions.coordinator %}{% include 'training/_event_item_actions.html' with event=event item_type='coordinator' item=item %}{% endif %}</div></div>{% empty %}<span class="meta">لا يوجد منسقون.</span>{% endfor %}</div></section>
+          </div>
+        </section>
+      {% endfor %}
+      {% if item_permissions.trainer %}
+        <section class="form-card" data-modal="add-trainer"><div class="form-card-head"><div class="titles"><h3>إضافة مدرب</h3></div></div>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add-trainer"><input type="hidden" name="tab" value="team">
+            {% include 'training/partials/resource_form_body.html' with form=trainer_form modal=True %}
+          </form>
+        </section>
+      {% endif %}
+      {% if item_permissions.coordinator %}
+        <section class="form-card" data-modal="add-coordinator"><div class="form-card-head"><div class="titles"><h3>إضافة منسق</h3></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-coordinator"><input type="hidden" name="tab" value="team">
+            <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field full"><label>المنسق</label><select class="select" name="coordinator">{% for coordinator in coordinators %}<option value="{{ coordinator.pk }}" data-name="{{ coordinator.full_name }}" data-file="{{ coordinator.file_number }}">{{ coordinator.full_name }} — {{ coordinator.file_number }}</option>{% endfor %}</select></div>
+            <div class="field"><label>الدور</label><select class="select" name="role"><option value="Primary">رئيسي</option><option value="Alternate">بديل</option></select></div>
+            <div class="field full"><div class="field-hint">تُحتسب ساعات المنسق وأيامه تلقائيًا من جلسات المجموعة على فترة تنفيذها.</div></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

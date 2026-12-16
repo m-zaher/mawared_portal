@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "link" %}</span>
+  <div class="titles"><h3>تكامل SAP</h3><p>حالة الاتصال ومزامنة البيانات وترحيل النتائج</p></div>
+  <span class="badge {% if health.ok %}ok{% else %}danger{% endif %}">{% if health.ok %}متصل{% else %}غير متصل{% endif %}</span>
+</div>
+
+<div class="grid-2">
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>حالة الخدمة</h3><p>آخر فحص للاتصال بخدمة SAP</p></div></div>
+    <div class="panel-body emp-rows">
+      <div class="emp-row"><span>الحالة</span><b>{% if health.ok %}تعمل{% else %}تعذر الاتصال{% endif %}</b></div>
+      {% if health.ok and health.data %}
+        <div class="emp-row"><span>النظام</span><b>{{ health.data.system|default:"SAP ERP - HCM" }}</b></div>
+        <div class="emp-row"><span>الإصدار</span><b>{{ health.data.version|default:"—" }}</b></div>
+        <div class="emp-row"><span>العميل</span><b>{{ health.data.client|default:"—" }}</b></div>
+        <div class="emp-row"><span>زمن الاستجابة</span><b>{{ health.elapsed_ms }} ms</b></div>
+      {% elif health.error %}
+        <div class="emp-row"><span>الخطأ</span><b>{{ health.error }}</b></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>مزامنة البيانات</h3><p>سحب الوحدات والموظفين والوظائف والمدربين والمنسقين من SAP</p></div></div>
+    <div class="panel-body stack sync-actions">
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-all"><button type="submit" class="btn btn-primary">{% icon "refresh" %} مزامنة كل البيانات الأساسية</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-org-units"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} الوحدات التنظيمية</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-employees"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} الموظفون</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-jobs"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} المسميات الوظيفية</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-trainers"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} المدربون</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="sync-coordinators"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} منسقو التدريب</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="transfer-results"><button type="submit" class="btn btn-gold">{% icon "upload" %} ترحيل النتائج المعلقة ({{ pending_transfers }})</button></form>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry-failed"><button type="submit" class="btn btn-ghost">{% icon "refresh" %} إعادة محاولة الفاشلة ({{ failed_transfers }})</button></form>
+      <p class="form-hint">المزامنة تقرأ البيانات فقط وتحدّث السجلات المحلية من SAP. بيانات الهوية والوظيفة والوحدة التنظيمية للمدربين والمنسقين تُدار من SAP، أما التخصصات والبرامج والمراكز فتُدار داخل المنظومة. ترحيل النتائج لا يعيد إرسال السجلات الناجحة، ويحفظ كل محاولة. تُسجّل كل عملية في سجل التدقيق.</p>
+    </div>
+  </section>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>سجل المزامنة</h3><p>آخر عمليات السحب من SAP</p></div></div>
+  <div class="dtable-wrap">
+    <table class="dtable">
+      <thead><tr><th>الكيان</th><th>الحالة</th><th>المستلم</th><th>المضاف</th><th>المحدث</th><th>الفاشل</th><th>المدة</th><th>بدأت</th><th>الرسالة</th></tr></thead>
+      <tbody>
+        {% for log in sync_logs %}
+          <tr>
+            <td>{{ log.entity }}</td>
+            <td><span class="badge {% if log.status == 'Success' %}ok{% elif log.status == 'Failed' %}danger{% else %}warn{% endif %}">{{ log.get_status_display }}</span></td>
+            <td class="n">{{ log.received }}</td><td class="n">{{ log.created }}</td><td class="n">{{ log.updated }}</td><td class="n">{{ log.failed }}</td>
+            <td class="n">{{ log.duration_ms }} ms</td><td>{{ log.started_at|date:"d/m/Y H:i" }}</td><td>{{ log.message|default:"—" }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="9" class="muted ta-center">لا توجد عمليات مزامنة.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>سجل ترحيل النتائج</h3><p>آخر محاولات إرسال النتائج إلى SAP</p></div></div>
+  <div class="dtable-wrap">
+    <table class="dtable">
+      <thead><tr><th>الموظف</th><th>البرنامج</th><th>المصدر</th><th>معرّف SAP</th><th>الحالة</th><th>المحاولات</th><th>الخطأ</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        {% for log in transfer_logs %}
+          <tr>
+            <td>{{ log.employee_file_number }}</td><td>{{ log.program_name }}</td><td>{{ log.source }}</td>
+            <td class="n">{{ log.sap_record_id|default:"—" }}</td>
+            <td><span class="badge {% if log.status == 'Sent' %}ok{% elif log.status == 'Failed' %}danger{% else %}warn{% endif %}">{{ log.get_status_display }}</span></td>
+            <td class="n">{{ log.attempts }}</td><td>{{ log.error|default:"—" }}</td><td>{{ log.created_at|date:"d/m/Y H:i" }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد عمليات ترحيل.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

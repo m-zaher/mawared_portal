@@ -1,0 +1,41 @@
+{% load static portal %}
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="{% url 'core:home' %}" title="العودة إلى الرئيسية">
+    <span class="logo-chip"><img src="{% static 'brand/mawared-plus-logo.svg' %}" alt="بوابة موارد بلس"></span>
+    <div class="brand-text">
+      <h1>موارد بلس</h1>
+      <p>خطوات أقل.. إنجازات أكثر</p>
+    </div>
+  </a>
+
+  <nav class="nav" aria-label="القائمة الرئيسية">
+    {% for group in nav_groups %}
+      <div class="nav-group{% if group.open %} open{% endif %}" data-nav-group="{{ group.label }}">
+        <button type="button" class="nav-group-head{% if group.open %} active{% endif %}" data-nav-toggle
+          aria-expanded="{{ group.open|yesno:'true,false' }}">
+          <span class="g-ico">{% icon group.icon %}</span>
+          <span class="g-label">{{ group.label }}</span>
+          <span class="g-line"></span>
+          <span class="g-chev">{% icon "chevrondown" %}</span>
+        </button>
+        <div class="nav-items">
+          {% for item in group.items %}
+            <a href="{{ item.url }}" class="{% if item.active %}active{% endif %}" title="{{ item.label }}"
+              {% if item.active %}aria-current="page"{% endif %}>
+              {% icon item.icon %}
+              <span class="lbl">{{ item.label }}</span>
+              {% if item.name == 'core:notifications' %}<span class="nav-badge" data-notification-badge{% if not item.badge %} hidden{% endif %}>{{ item.badge }}</span>{% elif item.badge %}<span class="nav-badge">{{ item.badge }}</span>{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% empty %}
+      <p class="nav-empty">لا توجد شاشات متاحة لحسابك. راجع مسؤول النظام.</p>
+    {% endfor %}
+  </nav>
+
+  <div class="sidebar-foot">
+    <div class="sf-top"><span class="sf-dot"></span><b>الهيئة القومية للبريد</b><span class="sf-ver">v1.0</span></div>
+    <span class="sf-sub">البيئة التشغيلية · جميع الأنظمة تعمل</span>
+  </div>
+</aside>

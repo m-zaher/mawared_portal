@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'file' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  <a class="btn btn-ghost" href="{% url 'selfservice:types' %}">{% icon "chevronright" %} رجوع</a>
+</div>
+
+<form method="post" class="form-card" novalidate>
+  {% include 'selfservice/partials/type_form_body.html' %}
+  <div class="form-card-body">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button>
+      <a class="btn btn-ghost" href="{% url 'selfservice:types' %}">إلغاء</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

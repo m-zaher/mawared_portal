@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "megaphone" %}</span>
+  <div class="titles"><h3>إعلانات التوظيف</h3><p>الفرص الوظيفية المعلنة وحالة التقديم</p></div>
+</div>
+
+<div class="ann-grid">
+  {% for item in announcements %}
+    <article class="ann">
+      <div class="a-top"><span class="a-title"><b>{{ item.job_title }}</b><span class="a-unit">{{ item.unit_name }} · {{ item.grade }}</span></span><span class="badge {% if item.status == 'open' %}ok{% else %}muted{% endif %}">{{ item.get_status_display }}</span></div>
+      {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+      <span class="a-dates">{% icon "calendar" %} {{ item.from_date|date:"d/m/Y" }} — {{ item.to_date|date:"d/m/Y" }}</span>
+    </article>
+  {% empty %}
+    <div class="empty"><div class="e-ico">{% icon "megaphone" %}</div><b>لا توجد إعلانات حالية</b><p>ستظهر هنا إعلانات الوظائف عند فتحها.</p></div>
+  {% endfor %}
+</div>
+{% endblock %}

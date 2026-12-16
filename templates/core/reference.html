@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "list" %}</span>
+  <div class="titles"><h3>القوائم المرجعية</h3><p>مصادر الاحتياج وأسباب التبرير وغيرها من القوائم القابلة للإدارة</p></div>
+</div>
+
+<div data-modal-scope>
+  <section class="form-card" data-modal="ref-item">
+    <div class="form-card-head"><div class="titles"><h3>إضافة/تعديل بند</h3><p>يُستخدم في قوائم الاختيار بكل الشاشات</p></div></div>
+    <form class="form-card-body form-grid" method="post">
+      {% csrf_token %}
+      <div class="field"><label for="ref-set">المجموعة</label><input class="input" id="ref-set" name="set" placeholder="NeedSource" required></div>
+      <div class="field full"><label for="ref-name">الاسم</label><input class="input" id="ref-name" name="name" placeholder="طلب إداري" required></div>
+      <div class="field full"><label class="field-check"><input type="checkbox" name="is_active" checked> نشط</label></div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button></div>
+    </form>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head" data-modal-bar><div><h3>القوائم الحالية</h3><p>{{ groups|length }} مجموعة</p></div></div>
+    <div class="dtable-wrap">
+      <table class="dtable">
+        <thead><tr><th>المجموعة</th><th>الكود</th><th>الاسم</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+          {% for set_name, items in groups.items %}
+            {% for item in items %}
+              <tr>
+                <td>{{ set_name }}</td>
+                <td><code dir="ltr">{{ item.code }}</code></td>
+                <td class="cell-title">{{ item.name }}</td>
+                <td><span class="badge {% if item.is_active %}ok{% else %}muted{% endif %}">{% if item.is_active %}نشط{% else %}موقوف{% endif %}</span></td>
+                <td class="cell-actions">
+                  <form method="post" data-confirm="هل تريد حذف هذا البند؟">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="id" value="{{ item.pk }}">
+                    <button type="submit" class="icon-btn sm danger" title="حذف">{% icon "trash" %}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          {% empty %}
+            <tr><td colspan="5" class="muted ta-center">لا توجد بنود مرجعية.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

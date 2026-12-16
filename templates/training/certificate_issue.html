@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "award" %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>
+</div>
+
+<div class="kpi-grid dash-kpis">
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "users" %}</span><div><div class="k-lbl">نتائج مؤهلة</div><div class="k-val">{{ eligible_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "award" %}</span><div><div class="k-lbl">شهادات سارية</div><div class="k-val">{{ existing_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "plus" %}</span><div><div class="k-lbl">بانتظار الإصدار</div><div class="k-val">{{ pending_count }}</div></div></div></div>
+</div>
+
+<section class="form-card mt-18">
+  <div class="form-card-head"><div class="titles"><h3>تأكيد الإصدار</h3><p>{{ message }}</p></div></div>
+  <form class="form-card-body" method="post">{% csrf_token %}
+    {% if reissue %}<div class="field"><label for="reissue-reason">سبب إعادة الإصدار</label><input class="input" id="reissue-reason" name="reason" maxlength="400" required></div>{% endif %}
+  <div class="form-actions">
+      <a class="btn btn-ghost" href="{{ back_url }}">إلغاء</a>
+      <button class="btn btn-primary" type="submit"{% if pending_count == 0 %} disabled{% endif %}>{% icon "award" %} {{ button_label }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

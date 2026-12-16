@@ -1,0 +1,47 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>سجل الإجراءات</h3><p>كل تغييرات حالة الحدث ومن نفّذها</p></div></div>
+        <div class="panel-body">
+          <div class="tl">
+            {% for row in history %}
+          <div class="tl-item tl-event">
+            <span class="tl-dot" aria-hidden="true">{% icon "refresh" %}</span>
+            <article class="tl-card">
+              <header class="tl-top">
+                <b>{{ row.from_status_label|default:"بداية" }} ← {{ row.to_status_label }}</b>
+                <time class="tl-time">{{ row.at|date:"d/m/Y H:i" }}</time>
+              </header>
+              {% if row.reason %}<p class="tl-detail">{{ row.reason }}</p>{% endif %}
+              {% if row.actor %}<footer class="tl-meta"><span class="chip">{% icon "user" %} {{ row.actor }}</span></footer>{% endif %}
+            </article>
+          </div>
+            {% empty %}
+          <div class="empty"><div class="e-ico">{% icon "clock" %}</div><b>لا توجد إجراءات</b><p>ستظهر هنا كل تغييرات حالة الحدث.</p></div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>طلبات تعديل الحدث</h3><p>تعديل التواريخ أو العدد المستهدف يتطلب اعتمادًا موثقًا</p></div>{% if can_request_change %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="request-change">{% icon "edit" %} طلب تعديل</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث في طلبات التعديل...' export_table='change-requests' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>السبب</th><th>البداية المقترحة</th><th>النهاية المقترحة</th><th>العدد</th><th>الحالة</th><th>مقدم الطلب</th><th>البت</th><th></th></tr></thead>
+          <tbody>{% for change in change_requests %}<tr>
+            <td class="cell-title">{{ change.reason }}</td>
+            <td>{{ change.start_date|date:"d/m/Y"|default:"—" }}</td>
+            <td>{{ change.end_date|date:"d/m/Y"|default:"—" }}</td>
+            <td class="n">{{ change.target_count|default:"—" }}</td>
+            <td><span class="badge {% if change.status == 'Approved' %}ok{% elif change.status == 'Rejected' %}danger{% else %}warn{% endif %}">{{ change.get_status_display }}</span></td>
+            <td>{{ change.requested_by }}</td>
+            <td>{% if change.approved_at %}{{ change.approved_by }}<span class="cell-sub">{{ change.approved_at|date:"d/m/Y H:i" }}</span>{% else %}—{% endif %}</td>
+            <td class="cell-actions">
+              {% if can_approve_change and change.status == 'PendingApproval' %}
+                <form method="post" data-confirm="هل تريد اعتماد التعديل وتطبيقه على الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="approve-change"><input type="hidden" name="change" value="{{ change.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "check" %} اعتماد</button></form>
+                <form class="row-actions" method="post">{% csrf_token %}<input type="hidden" name="action" value="reject-change"><input type="hidden" name="change" value="{{ change.pk }}"><input class="input input-sm" name="reason" placeholder="سبب الرفض" required><button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} رفض</button></form>
+              {% endif %}
+            </td>
+          </tr>{% empty %}<tr><td colspan="8" class="muted ta-center">لا توجد طلبات تعديل.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>
+    </div>

@@ -1,0 +1,27 @@
+{% load portal l10n %}
+{% if selected_test %}
+<section class="ana-card mt-18" data-modal="score-entry-{{ selected_test.pk }}" data-modal-wide data-modal-autopen data-modal-title="درجات {{ selected_test.name }}">
+  <div class="ana-card-head"><div><h3>درجات {{ selected_test.name }}</h3><p>العظمى {{ selected_test.max_score }} · النجاح {{ selected_test.pass_score }} · {{ selected_test.get_test_type_display }}</p></div></div>
+  {% if test_locked %}
+    <div class="alert alert-warning">{% icon "alert" %}<span>الحدث في مرحلة النتائج — الدرجات مقفلة للقراءة فقط. لتعديلها يجب إرجاع النتائج من صفحة الحدث ثم إعادة إرسالها.</span></div>
+  {% endif %}
+  {% if not can_enter %}
+    <div class="alert alert-info">{% icon "alert" %}<span>لديك صلاحية عرض الدرجات فقط — إدخالها يتطلب تكليفًا بالمجموعة أو صلاحية التقييم.</span></div>
+  {% endif %}
+  {% include 'training/_event_toolbar.html' with tab='tests' placeholder='ابحث برقم الملف أو الاسم...' export_table='scores' export_test=selected_test.pk %}
+  <form method="post" action="{% url 'training:scores' selected_test.pk %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ scores_next|default:request.get_full_path }}">
+    <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable score-editor">
+      <thead><tr><th>رقم الملف</th><th>الموظف</th><th>الدرجة</th><th>ملاحظات</th><th>الحالة</th></tr></thead>
+      <tbody>{% for row in rows %}<tr>
+        <td>{{ row.nomination.employee_file_number }}</td>
+        <td class="cell-title">{{ row.nomination.employee_name }}</td>
+        <td>{% if can_enter and not test_locked %}<input class="input" type="number" step="0.01" min="0" max="{{ selected_test.max_score|unlocalize }}" name="score_{{ row.nomination.pk }}" value="{{ row.score.score|default_if_none:''|unlocalize }}">{% if row.score %}<label><input type="checkbox" name="remove_{{ row.nomination.pk }}"> إلغاء الدرجة</label>{% endif %}{% else %}{{ row.score.score|default_if_none:"—" }}{% endif %}</td>
+        <td>{% if can_enter and not test_locked %}<input class="input" name="notes_{{ row.nomination.pk }}" value="{{ row.score.notes|default:'' }}">{% else %}{{ row.score.notes|default:"—" }}{% endif %}</td>
+        <td>{% if row.score %}<span class="badge {% if row.score.score >= selected_test.pass_score %}ok{% else %}danger{% endif %}">{% if row.score.score >= selected_test.pass_score %}اجتاز{% else %}لم يجتز{% endif %}</span>{% else %}<span class="badge muted">لم تُدخل</span>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا يوجد مرشحون مؤكدون.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if can_enter and not test_locked %}<div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الدرجات</button></div>{% endif %}
+  </form>
+</section>
+{% endif %}

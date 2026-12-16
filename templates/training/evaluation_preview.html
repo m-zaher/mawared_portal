@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "eye" %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع للاستبيان</a>
+  </div>
+</div>
+
+<p class="alert alert-info">{% icon "alert" %}<span>معاينة محاكاة — بيانات الحدث والمجموعة والباركود قيم تجريبية؛ عند الربط الفعلي تُطبع الاستمارة ببياناتها الحقيقية.</span></p>
+
+<iframe class="evalpv-frame" src="{{ sheet_pdf_url }}" title="معاينة استمارة التقييم PDF"></iframe>
+{% endblock %}

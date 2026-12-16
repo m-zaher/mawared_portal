@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="ana-head">
+  <span class="ana-ico">{% icon "shield" %}</span>
+  <div>
+    <h2>بوابة الإدارة</h2>
+    <p>مركز التحكم العام في المستخدمين والصلاحيات وسجل التدقيق وتطبيقات الإدارة.</p>
+  </div>
+  <div class="h-side">
+    <span class="h-chip">{% icon "users" %} {{ user_count }} مستخدم</span>
+    <span class="h-chip gold">{% icon "shield" %} {{ role_count }} دور</span>
+  </div>
+</div>
+
+<div class="sa-module-head">
+  <div>
+    <span class="sa-eyebrow">وحدات التحكم</span>
+    <h3>اختر وحدة لإدارتها</h3>
+    <p>كل وحدة تُفتح في شاشة مستقلة مع الحفاظ على قائمة النظام الرئيسية.</p>
+  </div>
+  <span class="sa-module-count">{% icon "layers" %} {{ tiles|length }} وحدات</span>
+</div>
+
+<div class="sa-grid">
+  {% for tile in tiles %}
+    <a class="sa-tile" data-tone="{{ tile.tone }}" href="{{ tile.url }}">
+      <div class="sa-tile-top">
+        <span class="sa-tile-ico">{% icon tile.icon %}</span>
+        <span class="sa-tile-count"><b>{{ tile.count }}</b><small>{{ tile.unit }}</small></span>
+      </div>
+      <h3>{{ tile.title }}</h3>
+      <p>{{ tile.subtitle }}</p>
+      <div class="sa-tile-foot">
+        <span>فتح الشاشة</span>
+        <span class="sa-tile-go">{% icon "chevronleft" %}</span>
+      </div>
+    </a>
+  {% endfor %}
+</div>
+
+{% if can_audit %}
+  <section class="sa-note">
+    <span class="sa-note-ico">{% icon "shield" %}</span>
+    <div>
+      <b>مساحة إدارة مركزية</b>
+      <p>التغييرات في هذه الشاشات تؤثر على كل تطبيقات البوابة. راجع سجل التدقيق بعد أي تعديل حساس.</p>
+    </div>
+    <a class="btn btn-ghost btn-sm" href="{% url 'core:audit' %}">{% icon "clock" %} سجل التدقيق</a>
+  </section>
+{% endif %}
+{% endblock %}

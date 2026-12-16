@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "file" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+</div>
+
+<form method="post" class="card card-pad">
+  {% include 'selfservice/partials/request_form_body.html' %}
+
+  <div class="form-actions">
+    <a class="btn btn-ghost grow" href="{% url 'selfservice:my_requests' %}">إلغاء</a>
+    <button type="submit" name="action" value="draft" class="btn btn-ghost">{% icon "file" %} حفظ كمسودة</button>
+    <button type="submit" name="action" value="submit" class="btn btn-primary">{% icon "check" %} تقديم للاعتماد</button>
+  </div>
+</form>
+{% endblock %}

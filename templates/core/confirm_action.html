@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>
+</div>
+
+<section class="form-card mt-18">
+  <div class="form-card-head"><div class="titles"><h3>تأكيد الإجراء</h3><p>{{ message }}</p></div></div>
+  <form class="form-card-body" method="post">{% csrf_token %}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{{ back_url }}">إلغاء</a>
+      <button class="btn {{ button_class|default:'btn-primary' }}" type="submit">{{ button_label|default:'تأكيد' }}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

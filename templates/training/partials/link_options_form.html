@@ -1,0 +1,35 @@
+{% load portal %}
+{# نموذج ربط عناصر ببرنامج كجزء HTML — يُحقن في نافذة المودال عبر ?modal=1 #}
+<form method="post" action="{{ request.get_full_path }}" class="form-card resource-form" novalidate data-remote-form data-remote-meta>
+  <span hidden data-remote-title>{{ page_title }}</span><span hidden data-remote-subtitle>{{ page_subtitle }}</span>
+  {% csrf_token %}
+  {% if modal_next %}<input type="hidden" name="next" value="{{ modal_next }}">{% endif %}
+  {% if has_options %}
+  <div class="form-card-body form-grid">
+    {% for error in form.non_field_errors %}<div class="alert alert-error full">{% icon "alert" %}<span>{{ error }}</span></div>{% endfor %}
+    {% for field in form.visible_fields %}
+    <div class="field full">
+      <label for="{{ field.id_for_label }}">{{ field.label }} <span class="req">*</span></label>
+      {{ field }}
+      {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="form-card-body">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% icon "check" %} ربط</button>
+      <button type="button" class="btn btn-ghost" data-modal-close>إلغاء</button>
+    </div>
+  </div>
+  {% else %}
+  <div class="form-card-body">
+    <div class="alert alert-info">{% icon "inbox" %}<span>{{ empty_text|default:'لا توجد عناصر متاحة للربط حاليًا.' }}</span></div>
+  </div>
+  <div class="form-card-body">
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" data-modal-close>إغلاق</button>
+    </div>
+  </div>
+  {% endif %}
+</form>

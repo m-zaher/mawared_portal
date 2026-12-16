@@ -1,0 +1,21 @@
+{% load portal %}
+<div class="dtable-foot">
+  <span class="muted-count">{{ page_obj.paginator.count }} سجل</span>
+  <span class="grow"></span>
+  <div class="dt-size">
+    <select class="select" name="size" data-dt-size aria-label="عدد السجلات في الصفحة">
+      {% for s in table_page_sizes %}<option value="{{ s }}"{% if s == table_size %} selected{% endif %}>{{ s }} / صفحة</option>{% endfor %}
+    </select>
+  </div>
+  {% if page_obj.has_previous %}
+    <a class="pbtn" href="?{% url_replace page=page_obj.previous_page_number %}" title="الصفحة السابقة" aria-label="الصفحة السابقة">{% icon "chevronright" %}</a>
+  {% else %}
+    <span class="pbtn disabled" aria-disabled="true">{% icon "chevronright" %}</span>
+  {% endif %}
+  <span class="dt-page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+    <a class="pbtn" href="?{% url_replace page=page_obj.next_page_number %}" title="الصفحة التالية" aria-label="الصفحة التالية">{% icon "chevronleft" %}</a>
+  {% else %}
+    <span class="pbtn disabled" aria-disabled="true">{% icon "chevronleft" %}</span>
+  {% endif %}
+</div>

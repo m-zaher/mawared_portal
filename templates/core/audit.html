@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "file" %}</span>
+  <div class="titles"><h3>سجل التدقيق</h3><p>أحدث العمليات المسجلة على البوابة مع الفلاتر والتصدير</p></div>
+  <span class="badge muted">{{ table_total }} سجل</span>
+</div>
+{% include 'partials/table.html' %}
+{% endblock %}

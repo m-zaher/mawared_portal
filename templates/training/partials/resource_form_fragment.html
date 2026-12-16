@@ -1,0 +1,9 @@
+{% load portal %}
+{# نموذج مورد كجزء HTML فقط — يُرجع عند ?modal=1 ليُحقن في النافذة المنبثقة #}
+<form method="post" action="{{ request.get_full_path }}" enctype="multipart/form-data" class="form-card resource-form" novalidate data-remote-form data-remote-meta>
+  <span hidden data-remote-title>{{ page_title }}</span><span hidden data-remote-subtitle>{{ page_subtitle }}</span>
+  {% csrf_token %}
+  {% if modal_next %}<input type="hidden" name="next" value="{{ modal_next }}">{% endif %}
+  {% if event %}{% include 'training/_event_facts.html' %}{% endif %}
+  {% include 'training/partials/resource_form_body.html' %}
+</form>

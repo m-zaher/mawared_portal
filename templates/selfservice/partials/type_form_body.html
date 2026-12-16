@@ -1,0 +1,16 @@
+{% load portal %}
+{# جسم نموذج نوع الطلب — مشترك بين الصفحة الكاملة ونافذة المودال #}
+{% csrf_token %}
+{% if form.non_field_errors %}
+  <div class="alert alert-error">{% icon "alert" %}<span>{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</span></div>
+{% endif %}
+<div class="form-card-body form-grid">
+  {% for field in form.visible_fields %}
+    <div class="field{% if 'textarea' in field.field.widget.attrs.class %} full{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  {% endfor %}
+</div>

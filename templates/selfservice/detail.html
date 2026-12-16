@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "file" %}</span>
+  <div class="titles">
+    <h3>{{ req.number }}</h3>
+    <p>{{ req.request_type.name }} · {{ req.subject }}</p>
+  </div>
+  <span class="badge {{ req.status_tone }}">{{ req.status_label }}</span>
+  {% if can_edit %}
+    <a class="btn btn-ghost" href="{% url 'selfservice:edit' req.pk %}" data-form-modal data-modal-title="تعديل الطلب">{% icon "edit" %} تعديل</a>
+  {% endif %}
+  <a class="btn btn-ghost" href="{% url 'selfservice:pdf' req.pk %}" target="_blank" rel="noopener">{% icon "file" %} طباعة PDF</a>
+</div>
+
+<div class="detail-cols">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h4>بيانات الطلب</h4></div>
+      <div class="card-pad">
+        <div class="detail-grid">
+          <div class="detail-item"><span class="d-lbl">رقم الطلب</span><span class="d-val">{{ req.number }}</span></div>
+          <div class="detail-item"><span class="d-lbl">نوع الطلب</span><span class="d-val">{{ req.request_type.name }}</span></div>
+          <div class="detail-item"><span class="d-lbl">مقدّم الطلب</span><span class="d-val">{{ req.requester.display_name }}</span></div>
+          <div class="detail-item"><span class="d-lbl">الوحدة التنظيمية</span><span class="d-val">{{ req.requester.org_unit.name|default:"—" }}</span></div>
+          <div class="detail-item"><span class="d-lbl">الأولوية</span><span class="d-val"><span class="badge {{ req.priority_tone }}">{{ req.priority_label }}</span></span></div>
+          <div class="detail-item"><span class="d-lbl">تاريخ الإنشاء</span><span class="d-val">{{ req.created_at|date:"d M Y H:i" }}</span></div>
+          <div class="detail-item"><span class="d-lbl">تاريخ التقديم</span><span class="d-val">{{ req.submitted_at|date:"d M Y H:i"|default:"—" }}</span></div>
+          <div class="detail-item"><span class="d-lbl">تاريخ البت</span><span class="d-val">{{ req.decided_at|date:"d M Y H:i"|default:"—" }}</span></div>
+          <div class="detail-item"><span class="d-lbl">البت بواسطة</span><span class="d-val">{{ req.decided_by.display_name|default:"—" }}</span></div>
+        </div>
+
+        <div class="detail-block">
+          <span class="d-lbl">التفاصيل</span>
+          <p class="pre-line">{{ req.details }}</p>
+        </div>
+      </div>
+    </div>
+
+    {% if tasks %}
+      <div class="card">
+        <div class="card-head"><h4>مهام دورة العمل</h4></div>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>المهمة</th><th>الدور</th><th>الحالة</th><th>الاستحقاق</th></tr></thead>
+            <tbody>
+              {% for task in tasks %}
+                <tr>
+                  <td>{{ task.title }}</td>
+                  <td>{{ task.assignee_role|default:"—" }}</td>
+                  <td><span class="badge {{ task.status_tone }}">{{ task.status_label }}</span></td>
+                  <td class="num">{% if task.due_at %}{{ task.due_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if can_decide %}
+      <div class="card">
+        <div class="card-head"><h4>اتخاذ قرار</h4></div>
+        <form method="post" action="{% url 'selfservice:decide' req.pk %}" class="card-pad">
+          {% csrf_token %}
+          <div class="field">
+            <label for="decision">القرار</label>
+            <select class="select" id="decision" name="decision" required>
+              <option value="approve">اعتماد الطلب</option>
+              <option value="return">إعادة للتعديل</option>
+              <option value="reject">رفض الطلب</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="note">ملاحظات</label>
+            <textarea class="textarea" id="note" name="note" rows="4" placeholder="سبب القرار أو الملاحظات الموجهة لمقدّم الطلب"></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">{% icon "check" %} تسجيل القرار</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if can_submit or can_withdraw or can_close %}
+      <div class="card">
+        <div class="card-head"><h4>إجراءات</h4></div>
+        <div class="card-pad stack">
+          {% if can_submit %}
+            <form method="post" action="{% url 'selfservice:submit' req.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary">{% icon "upload" %} تقديم للاعتماد</button>
+            </form>
+          {% endif %}
+          {% if can_withdraw %}
+            <form method="post" action="{% url 'selfservice:withdraw' req.pk %}" data-confirm="سيُسحب الطلب وتُلغى مهام الاعتماد المرتبطة به. هل تريد المتابعة؟">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost danger">{% icon "ban" %} سحب الطلب</button>
+            </form>
+          {% endif %}
+          {% if can_close %}
+            <form method="post" action="{% url 'selfservice:close' req.pk %}" data-confirm="هل تريد إغلاق هذا الطلب؟">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-ghost">{% icon "check" %} إغلاق الطلب</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h4>سجل الطلب</h4></div>
+      <div class="card-pad">
+        {% if history %}
+          <div class="req-tl-list">
+            {% for entry in history %}
+              <div class="req-tl-item notification">
+                <span class="req-tl-dot">{% icon "clock" %}</span>
+                <div class="req-tl-body">
+                  <div class="req-tl-top">
+                    <b>{{ entry.action }}</b>
+                    <span class="req-tl-time">{{ entry.at|date:"d M Y H:i" }}</span>
+                  </div>
+                  <span class="req-tl-meta">
+                    {{ entry.actor.display_name|default:"النظام" }}
+                    {% if entry.from_status and entry.from_status != entry.to_status %}· من {{ entry.from_status_label }} إلى {{ entry.to_status_label }}{% endif %}
+                  </span>
+                  {% if entry.note %}<span class="req-tl-detail">{{ entry.note }}</span>{% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="hint">لا توجد حركات مسجلة بعد.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

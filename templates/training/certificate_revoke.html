@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "ban" %}</span>
+  <div class="titles"><h3>إلغاء شهادة</h3><p>{{ certificate.code }} · {{ certificate.employee_name }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} {{ back_label }}</a>
+</div>
+
+{% if certificate.revoked %}
+  <div class="alert alert-warning mt-18">الشهادة ملغاة بالفعل بتاريخ {{ certificate.revoked_at|date:"d/m/Y H:i" }} — {{ certificate.revoke_reason }}</div>
+{% else %}
+  <div class="alert alert-warning mt-18">إلغاء الشهادة نهائي ولا يمكن التراجع عنه، ويُوقف التحقق منها برقمها.</div>
+{% endif %}
+
+<section class="form-card mt-18">
+  <div class="form-card-head"><div class="titles"><h3>بيانات الشهادة</h3><p>{{ certificate.program_name }}</p></div></div>
+  <div class="form-card-body detail-grid">
+    <div class="detail-block"><h4>بيانات الموظف</h4><div class="detail-cols">
+      <div class="detail-item"><span>الموظف</span><b>{{ certificate.employee_name }}</b></div>
+      <div class="detail-item"><span>رقم الملف</span><b>{{ certificate.employee_file_number }}</b></div>
+      <div class="detail-item"><span>النوع</span><b>{{ certificate.get_type_display }}</b></div>
+    </div></div>
+    <div class="detail-block"><h4>بيانات التدريب</h4><div class="detail-cols">
+      <div class="detail-item"><span>البرنامج</span><b>{{ certificate.program_name }}</b></div>
+      <div class="detail-item"><span>الحدث</span><b>{{ certificate.event_code }}</b></div>
+      <div class="detail-item"><span>المجموعة</span><b>{{ certificate.group_name }}</b></div>
+      <div class="detail-item"><span>الفترة</span><b>{{ certificate.from_date|date:"d/m/Y" }} — {{ certificate.to_date|date:"d/m/Y" }}</b></div>
+    </div></div>
+  </div>
+</section>
+
+{% if not certificate.revoked %}
+  <section class="form-card mt-18">
+    <div class="form-card-head"><div class="titles"><h3>سبب الإلغاء</h3><p>يُسجل في سجل التدقيق ويُبلّغ به الموظف</p></div></div>
+    <form class="form-card-body form-grid" method="post">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <div class="field full"><label>السبب</label><textarea class="input textarea" name="reason" rows="3" required maxlength="400"></textarea></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "ban" %} تأكيد إلغاء الشهادة</button></div>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}

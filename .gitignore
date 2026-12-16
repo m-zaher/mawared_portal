@@ -1,0 +1,57 @@
+# ── بيئة بايثون / Django ──────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── الأسرار والإعدادات المحلية ─────────────────────────
+.env
+.env.*
+!.env.example
+*.local.json
+
+# ── قواعد البيانات والبيانات المحلية ──────────────────
+*.sqlite3
+db.sqlite3
+*.db
+*.db-shm
+*.db-wal
+celerybeat-schedule
+*.pid
+
+# ── مخرجات Django ─────────────────────────────────────
+staticfiles/
+media/
+logs/
+
+# ── مخلفات التطوير والتشغيل محليًا ─────────────────────
+.tmp/
+/tmp/
+/output/
+/needed reports/
+/nul
+/pip-*/
+*.log
+
+# ── ملفات مؤقتة ناتجة عن الاختبارات والمعاينات ──────────
+/*.pdf
+/*.png
+/*.xlsx
+/*.xls
+acl_out.txt
+acl_run*.log
+acl_summary.txt
+acl_matrix.json
+acl_probe.py
+output.txt
+eval_test.pdf
+spans.txt
+
+# ── بيئات التطوير ──────────────────────────────────────
+.idea/
+.vscode/

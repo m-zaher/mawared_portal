@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "star" %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  {% if link %}<div class="page-head-actions">
+    {% if selected_group %}<a class="btn btn-ghost" href="{% url 'training:group_workspace' selected_group %}?tab=evaluations">العودة إلى استبيانات المجموعة</a>{% else %}
+    <a class="btn btn-ghost" href="{% url 'training:event_detail' link.event_id %}?tab=evaluations">{% icon "clipboard" %} استبيانات الحدث</a>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'training:evaluation_paper_print' %}?link={{ link.pk }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "print" %} طباعة استمارات</a>
+  </div>{% endif %}
+</div>
+
+{% if current_form %}
+{# ===== وضع إدخال استمارة — شاشة عمل مركزة ===== #}
+<div class="eval-entry-wrap">
+<div class="eval-stick">
+<section class="ana-card mt-18 eval-entry-bar">
+  <div class="eval-entry-row">
+    <div class="eval-entry-id">
+      <span class="eval-entry-code">{{ current_form.code }}</span>
+      <span class="eval-entry-meta"><b>{{ link.event.code }}</b> · {{ current_form.group_name }}{% if batch %} · دفعة {{ batch }}{% endif %}</span>
+      {% if existing %}<span class="badge ok">مسجلة مسبقًا</span>{% endif %}
+    </div>
+    <form method="get" class="eval-entry-scan" id="survey-scan-form">
+      {% if link %}<input type="hidden" name="link" value="{{ link.pk }}">{% endif %}{% if selected_group %}<input type="hidden" name="group" value="{{ selected_group }}">{% endif %}
+      <input class="input eval-entry-scan-input" id="scan-input" name="scan" autocomplete="off" spellcheck="false" placeholder="مسح الباركود أو EVF-00000" aria-label="مسح باركود الاستمارة">
+      <button class="btn btn-primary btn-sm" type="submit">{% icon "search" %} فتح</button>
+    </form>
+    <div class="eval-entry-side">
+      <span class="badge {% if link.active and link.template.status == 'Approved' %}ok{% else %}muted{% endif %}">{% if link.active and link.template.status == 'Approved' %}نشط{% else %}مغلق{% endif %}</span>
+      {% if rows_total %}
+      <span class="eval-entry-stats">مدخلة {{ done_count }} · متبقي {{ pending_total }} · {{ progress }}%</span>
+      <span class="eval-entry-pbar" role="img" aria-label="نسبة اكتمال الدفعة"><span style="width:{{ progress }}%"></span></span>
+      {% endif %}
+      {% if next_form %}<a class="btn btn-ghost btn-sm" href="?scan={{ next_form.code }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">التالية: {{ next_form.code }}</a>{% endif %}
+    </div>
+  </div>
+  {% if not link.active or link.template.status != 'Approved' %}
+  <div class="alert alert-info eval-entry-alert">{% icon "alert" %}<span>الاستبيان مغلق؛ يبقى إدخال الاستمارات المطبوعة متاحًا.</span></div>
+  {% endif %}
+</section>
+
+{% if not readonly %}<nav class="eval-qnav" id="eval-qnav" aria-label="الانتقال بين الأسئلة" hidden><span class="eval-qnav-pos"><button type="button" class="eval-qnav-step" data-step="-1" title="السؤال السابق" aria-label="السؤال السابق">{% icon "chevronup" %}</button><b id="eval-qnav-pos-text"></b><button type="button" class="eval-qnav-step" data-step="1" title="السؤال التالي" aria-label="السؤال التالي">{% icon "chevrondown" %}</button></span></nav>{% endif %}
+</div>
+
+<form method="post" class="form-card mt-18 eval-entry-form" id="eval-entry-form">
+  {% csrf_token %}
+  {% if link %}<input type="hidden" name="link" value="{{ link.pk }}">{% endif %}{% if selected_group %}<input type="hidden" name="group" value="{{ selected_group }}">{% endif %}
+  <input type="hidden" name="scan" value="{{ current_form.code }}">
+  <div class="form-card-head">
+    <div class="titles"><h3>أسئلة الاستمارة</h3><p>{{ link.template.name }} · {{ current_form.group_name }} · أدخل الإجابات كما وردت على الورقة. يجوز ترك السؤال دون إجابة.</p></div>
+    {% if correcting %}<span class="badge warn">وضع التصحيح</span>{% endif %}
+  </div>
+  <div class="form-card-body">
+    {% if correcting %}
+      <input type="hidden" name="action" value="correct">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <div class="field eval-correction"><label for="correction-reason">سبب التصحيح</label><input class="input" id="correction-reason" name="reason" maxlength="400" required></div>
+    {% endif %}
+    {% include 'training/partials/_eval_questions.html' with disabled=readonly %}
+  </div>
+  {% if readonly %}
+  <div class="form-card-foot">
+    <a class="btn btn-ghost" href="?scan={{ current_form.code }}&amp;correct=1{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "edit" %} تصحيح الرد مع تسجيل السبب</a>
+    <a class="btn btn-ghost" href="?link={{ link.pk }}&amp;batch={{ batch }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">العودة إلى الماسح</a>
+  </div>
+  {% endif %}
+</form>
+</div>
+{% else %}
+<section class="form-card eval-scan-hero">
+  <form method="get" class="form-card-body" id="survey-scan-form">
+    {% if link %}<input type="hidden" name="link" value="{{ link.pk }}">{% endif %}{% if selected_group %}<input type="hidden" name="group" value="{{ selected_group }}">{% endif %}
+    <label class="eval-scan-hero-label" for="scan-input">امسح باركود الاستمارة أو اكتب رقمها التسلسلي</label>
+    <div class="eval-scan-hero-row">
+      <input class="input eval-scan-hero-input" id="scan-input" name="scan" autocomplete="off" autofocus placeholder="EVF-00000" required>
+      <button class="btn btn-primary" type="submit">{% icon "search" %} فتح الاستمارة</button>
+    </div>
+    <p class="field-hint">الباركود يحدد الاستبيان والبرنامج والمجموعة فقط. لا يُسجّل اسم أو رقم موظف.</p>
+  </form>
+</section>
+
+{% if link %}
+<section class="ana-card mt-18 eval-context">
+  <div class="eval-context-top">
+    <div class="titles"><h3>{{ link.template.name }}</h3><p class="eval-context-meta">{{ link.event.code }} · {{ link.event.name }}{% if batch %} · دفعة {{ batch }}{% endif %}{% if current_form %} · {{ current_form.group_name }}{% endif %}</p></div>
+    <span class="badge {% if link.active and link.template.status == 'Approved' %}ok{% else %}muted{% endif %}">{% if link.active and link.template.status == 'Approved' %}نشط{% else %}مغلق للإدخال الجديد{% endif %}</span>
+  </div>
+  {% if not link.active or link.template.status != 'Approved' %}
+    <div class="alert alert-info">{% icon "alert" %}<span>الاستبيان مغلق أو أُلغي ربطه؛ يبقى إدخال الاستمارات المطبوعة وإعادة طباعة دفعاتها متاحًا.</span></div>
+  {% endif %}
+  {% if rows_total %}
+  <div class="eval-progress">
+    <div class="eval-progress-bar" role="progressbar" aria-label="نسبة اكتمال الدفعة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}"><span data-progress="{{ progress }}%"></span></div>
+    <span class="eval-progress-text">{{ progress }}%</span>
+  </div>
+  <div class="eval-context-counts">
+    <span class="badge muted">مطبوعة {{ rows_total }}</span>
+    <span class="badge ok">مدخلة {{ done_count }}</span>
+    <span class="badge {% if pending_total %}warn{% else %}ok{% endif %}">متبقي {{ pending_total }}</span>
+  </div>
+  <p class="field-hint" role="status">{% if rows_total and not pending_total %}اكتملت الدفعة — شكرًا لدقتك!{% elif progress >= 75 %}اقتربت من إكمال الدفعة!{% else %}كل استمارة محفوظة خطوة نحو اكتمال الدفعة.{% endif %}</p>
+  {% else %}
+  <p class="muted">لا توجد استمارات مطبوعة لهذه الدفعة بعد — اطبع دفعة جديدة من شاشة طباعة الاستمارات.</p>
+  {% endif %}
+  {% if next_form and not current_form %}
+  <div class="eval-context-next">
+    <a class="btn btn-ghost btn-sm" href="?scan={{ next_form.code }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "search" %} فتح {{ next_form.code }} يدويًا</a>
+    <span class="field-hint" style="margin:0">تأكد من تطابق الرقم مع الورقة التي أمامك.</span>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>استبيانات التقييم المتاحة</h3><p>اختر استبيانًا لفتح الماسح ومتابعة دفعاته</p></div></div>
+  {% include 'training/_event_toolbar.html' with placeholder='ابحث بالحدث أو الاستبيان...' %}
+  <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+    <thead><tr><th>الحدث</th><th>البرنامج</th><th>الاستبيان</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>{% for item in links %}<tr>
+      <td class="cell-title"><b>{{ item.event.code }}</b><span class="cell-sub">{{ item.event.name }}</span></td>
+      <td>{{ item.event.program.name }}</td>
+      <td>{{ item.template.name }}</td>
+      <td>{% if item.active and item.template.status == 'Approved' %}<span class="badge ok">نشط</span>{% else %}<span class="badge muted">مغلق</span>{% endif %}</td>
+      <td class="cell-actions"><a class="btn btn-ghost btn-sm" href="?link={{ item.pk }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{% icon "search" %} فتح</a></td>
+    </tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد استبيانات متاحة في نطاقك.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endif %}
+
+{% if current_form and not readonly %}
+<details class="form-card mt-18 eval-note">
+  <summary>اختصارات الإدخال</summary>
+  <div class="eval-note-body">Enter: السؤال التالي · Shift+Enter: السابق · Tab: التنقل المعتاد · Alt+B: الباركود · Ctrl+Enter: الحفظ.<br>في سؤال الاختيار: الأرقام 1–9 تختار الإجابة حسب ترتيبها، وفي مقياس التقييم الخماسي يطابق الرقم درجته (1 = ضعيف … 5 = ممتاز). داخل النص الحر يبقى Enter لسطر جديد. لا يتم الحفظ تلقائيًا.</div>
+</details>
+{% elif not current_form %}
+<details class="form-card mt-18 eval-note">
+  <summary>اختصارات الإدخال</summary>
+  <div class="eval-note-body">امسح الباركود أو اكتب الرقم التسلسلي ثم Enter · Alt+B للعودة لحقل المسح · في سؤال الاختيار: الأرقام 1–9 تختار الإجابة.</div>
+</details>
+{% endif %}
+{% if recent and not current_form %}
+<details class="form-card mt-18 eval-note">
+  <summary>آخر الاستمارات المسجلة في الدفعة</summary>
+  <div class="eval-note-body"><div class="chips">{% for paper in recent %}<a class="chip" href="?scan={{ paper.code }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">{{ paper.code }} ✓</a>{% endfor %}</div></div>
+</details>
+{% endif %}
+
+{% if current_form and not readonly %}
+<div class="eval-dock" role="toolbar" aria-label="إجراءات إدخال الاستمارة">
+  <button type="button" class="btn btn-ghost btn-sm" id="q-prev">{% icon "chevronright" %} السابق</button>
+  <button type="button" class="btn btn-ghost btn-sm" id="q-next">التالي {% icon "chevronleft" %}</button>
+  <span class="dock-count" id="answered-count" aria-live="polite"></span>
+  <button class="btn btn-primary" id="save-survey" type="submit" form="eval-entry-form">{% icon "check" %} حفظ ومسح التالية · Ctrl+Enter</button>
+  <a class="btn btn-ghost btn-sm" href="?link={{ link.pk }}&amp;batch={{ batch }}{% if selected_group %}&amp;group={{ selected_group }}{% endif %}">العودة</a>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+(() => {
+  const form = document.getElementById('eval-entry-form'), scan = document.getElementById('scan-input');
+  const stops = form ? [...form.querySelectorAll('.q-num, .q-text, .q-opts')] : [];
+  const wraps = form ? [...form.querySelectorAll('.eval-q')] : [];
+  const nav = document.getElementById('eval-qnav');
+  const chips = [];
+  let dirty = false, submitting = false, currentIdx = 0;
+  const isOpts = el => el.classList.contains('q-opts');
+  const isAnswered = el => isOpts(el) ? !!el.querySelector('input:checked') : !!el.value.trim();
+  const stopEl = el => isOpts(el) ? (el.querySelector('input:checked') || el.querySelector('input')) : el;
+  function count() {
+    const node = document.getElementById('answered-count');
+    if (node) node.textContent = 'أُدخلت ' + stops.filter(isAnswered).length + ' من ' + stops.length + ' إجابة';
+    chips.forEach((c, i) => c.classList.toggle('is-done', isAnswered(stops[i])));
+    document.querySelectorAll('.eval-qgroup').forEach(g => {
+      const prog = g.querySelector('.eval-qgroup-prog');
+      if (!prog) return;
+      const idxs = [...g.querySelectorAll('.eval-q')].map(q => wraps.indexOf(q)).filter(i => i >= 0);
+      if (!idxs.length) { prog.textContent = ''; return; }
+      const done = idxs.filter(i => isAnswered(stops[i])).length;
+      prog.textContent = done + ' / ' + idxs.length;
+      prog.classList.toggle('is-full', done === idxs.length);
+    });
+  }
+  function paintCurrent() {
+    chips.forEach((c, i) => c.classList.toggle('is-current', i === currentIdx));
+    wraps.forEach((w, i) => w.classList.toggle('is-active', i === currentIdx));
+    const posText = document.getElementById('eval-qnav-pos-text');
+    if (posText && stops.length) {
+      const badge = wraps[currentIdx]?.querySelector('.q-num-badge');
+      posText.textContent = 'سؤال ' + (badge ? badge.textContent.trim() : currentIdx + 1) + ' / ' + stops.length;
+    }
+    const prev = document.getElementById('q-prev');
+    if (prev) prev.disabled = currentIdx <= 0;
+    document.querySelectorAll('.eval-qnav-step').forEach(b => {
+      const n = currentIdx + Number(b.dataset.step);
+      b.disabled = n < 0 || n >= stops.length;
+    });
+  }
+  function focusStop(el) { if (el) stopEl(el)?.focus(); }
+  function goTo(i, smooth = true, block = 'start') {
+    if (i < 0 || i >= stops.length) return;
+    currentIdx = i; paintCurrent();
+    stopEl(stops[i])?.focus({ preventScroll: true });
+    wraps[i]?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block });
+  }
+  stops.forEach((el, i) => {
+    el.addEventListener('input', () => { dirty = true; count(); });
+    el.addEventListener('change', () => { dirty = true; count(); });
+    el.addEventListener('focusin', () => { currentIdx = i; paintCurrent(); });
+    el.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      if (isOpts(el) && /^[1-9]$/.test(e.key)) {
+        const radios = [...el.querySelectorAll('input[type=radio]')];
+        const radio = el.hasAttribute('data-scale')
+          ? radios.find(r => r.dataset.score === e.key)
+          : radios[Number(e.key) - 1];
+        if (radio) { e.preventDefault(); radio.checked = true; dirty = true; count(); }
+        return;
+      }
+      if (e.key === 'Enter' && !e.target.closest('textarea')) {
+        e.preventDefault();
+        const n = i + (e.shiftKey ? -1 : 1);
+        if (n >= 0 && n < stops.length) goTo(n, false, 'nearest');
+        else focusStop(document.getElementById('save-survey'));
+      }
+    });
+  });
+  if (nav && wraps.length && wraps.length === stops.length) {
+    wraps.forEach((w, i) => {
+      const badge = w.querySelector('.q-num-badge');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'eval-qnav-chip';
+      b.textContent = badge ? badge.textContent.trim() : String(i + 1);
+      const label = w.querySelector('.eval-q-text');
+      if (label) b.title = label.textContent.trim();
+      b.addEventListener('click', () => goTo(i));
+      nav.appendChild(b); chips.push(b);
+    });
+    nav.hidden = false;
+  }
+  const prevBtn = document.getElementById('q-prev'), nextBtn = document.getElementById('q-next');
+  prevBtn?.addEventListener('click', () => goTo(currentIdx - 1));
+  document.querySelectorAll('.eval-qnav-step').forEach(b =>
+    b.addEventListener('click', () => goTo(currentIdx + Number(b.dataset.step))));
+  nextBtn?.addEventListener('click', () => {
+    let n = stops.findIndex((el, i) => i > currentIdx && !isAnswered(el));
+    if (n === -1) n = stops.findIndex(el => !isAnswered(el));
+    if (n === -1) { document.getElementById('save-survey')?.focus(); return; }
+    goTo(n);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.altKey && e.code === 'KeyB') { e.preventDefault(); scan.focus(); scan.select(); }
+    if (e.ctrlKey && e.key === 'Enter' && form && stops.length) { e.preventDefault(); form.requestSubmit(); }
+  });
+  if (form) form.addEventListener('submit', e => { if (submitting) { e.preventDefault(); return; } submitting = true; dirty = false; const button = document.getElementById('save-survey'); if (button) { button.disabled = true; button.textContent = 'جارٍ الحفظ…'; } });
+  const scanForm = document.getElementById('survey-scan-form');
+  if (scanForm) scanForm.addEventListener('submit', e => { if (dirty && !confirm('توجد إجابات غير محفوظة. هل تريد فتح استمارة أخرى؟')) e.preventDefault(); else dirty = false; });
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  const firstOpen = stops.findIndex(el => !isAnswered(el));
+  currentIdx = firstOpen === -1 ? 0 : firstOpen;
+  count(); paintCurrent();
+  const focusInitial = () => {
+    if (stops.length) { goTo(currentIdx, false); return; }
+    scan?.focus();
+  };
+  focusInitial();
+  window.addEventListener('load', () => {
+    if (!document.activeElement || document.activeElement === document.body) {
+      if (stops.length) stopEl(stops[currentIdx])?.focus({ preventScroll: true });
+      else scan?.focus();
+    }
+  });
+  const stickEl = document.querySelector('.eval-stick');
+  const measureStick = () => { if (stickEl) document.documentElement.style.setProperty('--eval-stick-h', Math.ceil(stickEl.offsetHeight) + 'px'); };
+  measureStick();
+  window.addEventListener('resize', measureStick);
+  document.fonts?.ready.then(measureStick);
+})();
+</script>
+{% endblock %}

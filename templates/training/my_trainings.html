@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "award" %}</span>
+  <div class="titles">
+    <h3>{% if is_self %}تدريباتي{% else %}سجل تدريب {{ employee_name|default:file_number }}{% endif %}</h3>
+    <p>{% if is_self %}سجلك التدريبي: الدورات المسجلة والنتائج والدورات الخارجية{% else %}رقم الملف {{ file_number }} · الدورات المسجلة والنتائج والدورات الخارجية{% endif %}</p>
+  </div>
+  <div class="page-head-actions">
+    {% if is_self %}
+      <a class="btn btn-ghost" href="{% url 'training:my_needs_tasks' %}">{% icon "clipboard" %} مهام الحصر</a>
+      <a class="btn btn-ghost" href="{% url 'training:my_results' %}">{% icon "award" %} نتائجي</a>
+      <a class="btn btn-ghost" href="{% url 'training:my_certificates' %}">{% icon "award" %} شهاداتي</a>
+    {% endif %}
+    {% if back_url %}<a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>{% endif %}
+    {% if not is_self and can_manage %}
+      <a class="btn btn-primary" href="{% url 'training:registration_create' %}?employee_file_number={{ file_number|urlencode }}" data-form-modal data-modal-title="تسجيل موظف في دورة">{% icon "plus" %} تسجيل دورة</a>
+      <a class="btn btn-ghost" href="{% url 'training:external_training_create' %}?employee_file_number={{ file_number|urlencode }}" data-form-modal data-modal-title="تسجيل دورة خارجية">{% icon "plus" %} دورة خارجية</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not file_number %}
+  <div class="alert alert-warning" role="status">لا يوجد رقم ملف مرتبط بهذا الحساب، لذلك لا يمكن عرض سجل التدريب.</div>
+{% else %}
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>الدورات المسجلة</h3><p>تسجيلات الموظف في الأحداث التدريبية الداخلية</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الدورة/الحدث</th><th>المجموعة</th><th>الفترة</th><th>تاريخ التسجيل</th><th>الحالة</th></tr></thead>
+    <tbody>{% for row in registrations %}
+      <tr>
+        <td class="cell-title">{{ row.event.code }} — {{ row.event.name }}<span class="cell-sub">{{ row.event.program.name }}</span></td>
+        <td>{{ row.group.name|default:"—" }}</td>
+        <td>{{ row.event.start_date|date:"d/m/Y" }} — {{ row.event.end_date|date:"d/m/Y" }}</td>
+        <td class="n">{{ row.created_at|date:"d/m/Y" }}</td>
+        <td><span class="badge {% if row.status == 'Approved' %}ok{% elif row.status == 'Rejected' %}danger{% else %}muted{% endif %}">{{ row.get_status_display }}</span></td>
+      </tr>{% empty %}
+      <tr><td colspan="5" class="muted ta-center">لا توجد دورات مسجلة بعد.</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>نتائج التدريب</h3><p>النتائج المعتمدة داخل الهيئة</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الحدث</th><th>البرنامج</th><th>المجموعة</th><th>الفترة</th><th>النتيجة</th></tr></thead>
+    <tbody>{% for row in results %}
+      <tr>
+        <td class="cell-title">{{ row.event.code }} — {{ row.event.name }}</td>
+        <td>{{ row.event.program.name }}</td>
+        <td>{{ row.group.name|default:"—" }}</td>
+        <td>{{ row.event.start_date|date:"d/m/Y" }} — {{ row.event.end_date|date:"d/m/Y" }}</td>
+        <td><span class="badge {% if row.status == 'Passed' %}ok{% elif row.status == 'PendingReview' %}info{% else %}muted{% endif %}">{{ row.status_label }}</span></td>
+      </tr>{% empty %}
+      <tr><td colspan="5" class="muted ta-center">لا توجد نتائج معتمدة بعد.</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>الشهادات</h3><p>شهادات الحضور والاجتياز الصادرة للموظف — يمكن طباعتها وإرفاقها بالملف</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>رقم الشهادة</th><th>الحدث/البرنامج</th><th>النوع</th><th>تاريخ الإصدار</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>{% for cert in certificates %}
+      <tr>
+        <td class="cell-title">{{ cert.code }}<span class="cell-sub">{{ cert.employee_name }}</span></td>
+        <td>{% if cert.event %}{{ cert.event.code }} — {{ cert.event.name }}{% else %}{{ cert.program_name|default:"—" }}{% endif %}</td>
+        <td>{{ cert.get_type_display }}</td>
+        <td class="n">{{ cert.issued_at|date:"d/m/Y" }}</td>
+        <td>{% if cert.revoked %}<span class="badge danger">ملغاة</span>{% else %}<span class="badge ok">سارية</span>{% endif %}</td>
+        <td>{% if not cert.revoked %}<a class="btn btn-ghost btn-sm" href="{% url 'training:certificate_pdf' cert.pk %}" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>{% endif %}</td>
+      </tr>{% empty %}
+      <tr><td colspan="6" class="muted ta-center">لا توجد شهادات صادرة بعد.</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>الدورات التدريبية الخارجية</h3><p>دورات أُنجزت خارج نطاق الهيئة ومسجلة في سجل الموظف</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الدورة/البرنامج</th><th>الجهة المقدّمة</th><th>التصنيف</th><th>الفترة</th><th>الساعات</th><th>الحالة</th><th></th></tr></thead>
+    <tbody>{% for row in external_requests %}
+      <tr>
+        <td class="cell-title">{{ row.course_name }}<span class="cell-sub">{{ row.location|default:"" }}</span></td>
+        <td>{{ row.provider|default:"—" }}</td>
+        <td>{{ row.category.name }}</td>
+        <td>{{ row.start_date|date:"d/m/Y" }} — {{ row.end_date|date:"d/m/Y" }}</td>
+        <td class="n">{{ row.duration_hours }}</td>
+        <td><span class="badge {% if row.status == 'Approved' %}ok{% elif row.status == 'Rejected' %}danger{% else %}muted{% endif %}">{{ row.get_status_display }}</span></td>
+        <td><a class="btn btn-ghost btn-sm" href="{% url 'training:external_training_detail' row.pk %}">فتح</a></td>
+      </tr>{% empty %}
+      <tr><td colspan="7" class="muted ta-center">لا توجد دورات خارجية مسجلة بعد.</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

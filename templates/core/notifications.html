@@ -1,0 +1,124 @@
+{% extends 'base.html' %}{% load portal %}{% block content %}
+<div class="page-head">
+<span class="page-head-ico">
+{% icon 'bell' %}
+</span>
+<div class="titles">
+<h3>الإشعارات</h3>
+<p>القراءة لا تعني إكمال الإجراء المرتبط.</p>
+</div>
+<form method="post" action="{% url 'core:notifications_read_all' %}" data-notification-action>
+{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<button class="btn btn-ghost" type="submit">الوارد كله كمقروء</button>
+</form>
+</div>
+<nav class="review-tabs" aria-label="مجلد الإشعارات">
+<a class="review-tab {% if not archived_only %}active{% endif %}" href="{% url 'core:notifications' %}">الوارد</a>
+<a class="review-tab {% if archived_only %}active{% endif %}" href="?archived=1">الأرشيف</a>
+</nav>
+<form method="get" class="form-grid ana-card">
+<input type="hidden" name="archived" value="{% if archived_only %}1{% else %}0{% endif %}">
+<div class="field">
+<label for="n-search">بحث</label>
+<input class="input" id="n-search" name="q" value="{{ request.GET.q }}" placeholder="العنوان أو المحتوى">
+</div>
+<div class="field">
+<label for="n-state">القراءة</label>
+<select class="select" id="n-state" name="state">
+<option value="">الكل</option>
+<option value="unread" {% if request.GET.state == 'unread' or request.GET.unread == '1' %}selected{% endif %}>غير مقروء</option>
+<option value="read" {% if request.GET.state == 'read' %}selected{% endif %}>مقروء</option>
+</select>
+</div>
+<div class="field">
+<label for="n-category">النوع</label>
+<select class="select" id="n-category" name="category">
+<option value="">كل الأنواع</option>
+{% for code,label in notification_categories %}
+<option value="{{ code }}" {% if request.GET.category == code %}selected{% endif %}>{{ label }}</option>
+{% endfor %}
+</select>
+</div>
+<div class="field">
+<label for="n-module">النظام</label>
+<select class="select" id="n-module" name="module">
+<option value="">الكل</option>
+{% for code in notification_modules %}
+<option {% if request.GET.module == code %}selected{% endif %} value="{{ code }}">{{ code }}</option>
+{% endfor %}
+</select>
+</div>
+<details class="field full"{% if request.GET.from or request.GET.to or request.GET.pending %} open{% endif %}>
+<summary>الفترة والإجراءات غير المكتملة</summary>
+<label>من <input class="input" type="date" name="from" value="{{ request.GET.from }}">
+</label>
+<label>إلى <input class="input" type="date" name="to" value="{{ request.GET.to }}">
+</label>
+<label>
+<input type="checkbox" name="pending" value="1" {% if request.GET.pending == '1' %}checked{% endif %}> إجراءات لم تكتمل</label>
+</details>
+<div class="form-actions">
+<button class="btn btn-primary" type="submit">تطبيق</button>
+<a class="btn btn-ghost" href="?archived={% if archived_only %}1{% else %}0{% endif %}">مسح الفلاتر</a>
+</div>
+</form>
+<div class="n-list">
+{% for item in notifications %}
+<article class="n-item {% if not item.read_at %}unread{% endif %}" data-notification-id="{{ item.pk }}">
+<div class="noti {% if not item.read_at %}unread{% endif %}">
+<span class="n-ico">
+{% icon 'bell' %}
+</span>
+<div class="m-body">
+<b>{{ item.title }}</b>
+<span>{{ item.body }}</span>
+<span class="n-meta">
+<span class="badge">{{ item.get_category_display }}</span>
+<span data-read-label>
+{% if item.read_at %}مقروء{% else %}جديد{% endif %}
+</span>
+<span>{{ item.last_at|default:item.at|date:'d/m/Y H:i' }}</span>
+{% if item.occurrences > 1 %}
+<span>{{ item.occurrences }} تحديثات</span>
+{% endif %}{% if item.completed_at %}
+<span class="badge ok">تم الإجراء</span>
+{% elif item.required_action %}
+<span>{{ item.required_action }}</span>
+{% endif %}
+</span>
+{% if item.recipient_reason %}
+<small>{{ item.recipient_reason }}</small>
+{% endif %}
+</div>
+</div>
+<div class="row-actions n-actions">
+{% if item.url %}
+<form method="post" action="{% url 'core:notification_read' item.pk %}">
+{% csrf_token %}
+<button class="btn btn-primary btn-sm" type="submit">{{ item.action_label|default:'فتح التفاصيل' }}</button>
+</form>
+{% endif %}
+<form method="post" action="{% url 'core:notification_read' item.pk %}" data-notification-action>
+{% csrf_token %}
+<input type="hidden" name="action" value="{% if item.read_at %}unread{% else %}read{% endif %}">
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<button class="btn btn-ghost btn-sm" data-read-toggle type="submit">
+{% if item.read_at %}غير مقروء{% else %}تحديد كمقروء{% endif %}
+</button>
+</form>
+<form method="post" action="{% if archived_only %}{% url 'core:notification_restore' item.pk %}{% else %}{% url 'core:notification_archive' item.pk %}{% endif %}" data-notification-action>
+{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<button class="btn btn-ghost btn-sm" type="submit">
+{% if archived_only %}استعادة{% else %}أرشفة{% endif %}
+</button>
+</form>
+</div>
+</article>
+{% empty %}
+<div class="empty">لا توجد إشعارات مطابقة لهذه الفلاتر.</div>
+{% endfor %}
+</div>
+{% include 'partials/pagination.html' %}
+{% endblock %}

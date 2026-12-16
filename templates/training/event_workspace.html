@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="event-workspace">
+  <div class="page-head">
+    {% include 'partials/breadcrumbs.html' %}
+    <span class="page-head-ico">{% icon "calendar" %}</span>
+    <div class="titles">
+      <h3>{{ event.name }}</h3>
+      <p>{{ event.code }} · {{ event.program.name }} · {{ event.get_delivery_type_display }} · {{ event.start_date|date:"d/m/Y" }} — {{ event.end_date|date:"d/m/Y" }}</p>
+      <p class="head-stats">
+        <span>المرشحون المؤكدون <b class="ok">{{ confirmed_count }}</b> · السعة <b>{{ event.total_capacity }}</b></span>
+      </p>
+    </div>
+    <div class="page-head-actions">
+      <span class="badge {{ event.status_tone }}">{{ event.status_label }}</span>
+      <a class="btn btn-ghost btn-sm" href="{% url 'training:event_pdf' event.pk %}" target="_blank" rel="noopener">{% icon "print" %} PDF</a>
+
+      {# الإجراء الرئيسي الوحيد في الخطوة الحالية #}
+      {% if actions.submit %}
+        <form method="post" data-loading-form data-confirm="{% if plan_approval %}تأكيد جاهزية الحدث وفق الخطة المعتمدة؟{% else %}هل تريد إرسال هذا الحدث للاعتماد؟{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="submit">
+          <button class="btn btn-primary btn-sm" type="submit">
+            {% icon "check" %} {% if plan_approval %}تأكيد الجاهزية{% else %}إرسال للاعتماد{% endif %}
+          </button>
+        </form>
+      {% elif actions.approve %}
+        <form method="post" data-loading-form data-confirm="هل تريد اعتماد هذا الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="approve">
+          <button class="btn btn-primary btn-sm" type="submit" data-loading>{% icon "check" %} اعتماد</button>
+        </form>
+      {% elif actions.open_nominations %}
+        <form method="post" data-loading-form data-confirm="هل تريد فتح الترشيحات لهذا الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="open-nominations">
+          <button class="btn btn-gold btn-sm" type="submit" data-loading>{% icon "usercheck" %} فتح الترشيحات</button>
+        </form>
+      {% elif actions.close_nominations %}
+        <form method="post" data-loading-form data-confirm="هل تريد إغلاق الترشيحات لهذا الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="close-nominations">
+          <button class="btn btn-ghost btn-sm" type="submit" data-loading>{% icon "ban" %} إغلاق الترشيحات</button>
+        </form>
+      {% elif actions.start %}
+        <form method="post" data-loading-form data-confirm="هل تريد بدء تنفيذ هذا الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="start">
+          <button class="btn btn-primary btn-sm" type="submit" data-loading>{% icon "monitor" %} بدء التنفيذ</button>
+        </form>
+      {% elif actions.submit_results %}
+        <form method="post" data-loading-form data-confirm="هل تريد إرسال نتائج هذا الحدث للاعتماد؟">{% csrf_token %}<input type="hidden" name="action" value="submit-results">
+          <button class="btn btn-gold btn-sm" type="submit" data-loading>{% icon "award" %} إرسال النتائج</button>
+        </form>
+      {% elif actions.approve_results %}
+        <form method="post" data-loading-form data-confirm="اعتماد النتائج وتسجيلها للترحيل إلى SAP؟ ستُقفل بيانات التنفيذ، وتُصدر الشهادات بشكل منفصل.">{% csrf_token %}<input type="hidden" name="action" value="approve-results">
+          <button class="btn btn-primary btn-sm" type="submit" data-loading>{% icon "check" %} اعتماد النتائج</button>
+        </form>
+      {% elif results_blocked_action %}
+        {% if results_blocked_action == 'approve_results' %}
+          <button type="button" class="btn btn-primary btn-sm" disabled title="{{ results_blocker }}">{% icon "check" %} اعتماد النتائج</button>
+        {% else %}
+          <button type="button" class="btn btn-gold btn-sm" disabled title="{{ results_blocker }}">{% icon "award" %} إرسال النتائج</button>
+        {% endif %}
+      {% elif actions.close %}
+        <button type="button" class="btn btn-primary btn-sm" data-modal-open="event-close">{% icon "check" %} إغلاق نهائي</button>
+      {% endif %}
+
+      {# بقية الإجراءات في dropdown — سجل الإجراءات متاح دائمًا #}
+      <details class="actions-menu" name="event-more-actions">
+        <summary class="btn btn-ghost btn-sm">{% icon "menu" %} إجراءات</summary>
+        <div class="actions-menu-list">
+          <a class="actions-menu-item" href="?tab=history">{% icon "clock" %} سجل الإجراءات</a>
+          {% if can_edit_header %}<a class="actions-menu-item" href="{% url 'training:event_edit' event.pk %}" data-form-modal data-modal-title="تعديل الحدث">{% icon "edit" %} تعديل الحدث</a>{% endif %}
+          {% if undo %}<button type="button" class="actions-menu-item hint-warning" data-modal-open="event-undo">{% icon "refresh" %} {{ undo.label }}</button>{% endif %}
+          {% if actions.reopen %}<button type="button" class="actions-menu-item" data-modal-open="event-reopen">{% icon "refresh" %} إعادة فتح</button>{% endif %}
+          {% if actions.return %}<button type="button" class="actions-menu-item" data-modal-open="event-return">{% icon "refresh" %} إرجاع للتعديل</button>{% endif %}
+          {% if can_request_change %}<button type="button" class="actions-menu-item" data-modal-open="request-change">{% icon "edit" %} طلب تعديل</button>{% endif %}
+          {% if actions.cancel %}<button type="button" class="actions-menu-item hint-danger" data-modal-open="event-cancel">{% icon "ban" %} إلغاء الحدث</button>{% endif %}
+        </div>
+      </details>
+    </div>
+  </div>
+
+  {# ===== مؤشر مراحل دورة عمل الحدث — كل مرحلة تنقلك إلى تبويبها ===== #}
+  <nav class="ew-stages" aria-label="مراحل الحدث">
+    {% for stage in stages_map %}
+      <a class="ew-stage {% if stage.key == active_stage %}active{% elif stage.key in stages_done %}done{% endif %}"
+         href="?tab={{ stage.tab }}" title="عرض تبويب {{ stage.label }}"
+         {% if stage.key == active_stage %}aria-current="step"{% endif %}>
+        <span class="ew-stage-dot"></span>
+        <span class="ew-stage-label">{{ stage.label }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  {% if results_blocker %}
+    <div class="alert alert-warning" role="status">
+      <div class="alert-body">
+        <span>{{ results_blocker }}</span>
+        {% if missing_results %}
+          <span class="blocker-names">
+            {% for row in missing_results %}
+              <span class="chip">{{ row.employee_name }} · {{ row.group_name }}</span>
+            {% endfor %}
+            {% if missing_results_more %}<span class="chip chip-muted">و {{ missing_results_more }} آخرين</span>{% endif %}
+          </span>
+        {% endif %}
+      </div>
+      <a class="btn btn-ghost btn-sm alert-cta" href="?tab=results">{% icon "award" %} فتح تبويب النتائج</a>
+    </div>
+  {% endif %}
+
+  <div class="tabbar">
+    {% for key, label, ico in tabs %}
+      <a class="{% if primary_tab == key %}on{% endif %}" href="?tab={{ key }}{{ group_query }}"{% if primary_tab == key %} aria-current="page"{% endif %}>
+        {% icon ico %} {{ label }}
+        {% if key == 'groups' and groups %}
+          <span class="tab-badge">{{ groups|length }}</span>
+        {% elif key == 'nominations' %}
+          {% if confirmed_count %}<span class="tab-badge ok">{{ confirmed_count }}</span>{% endif %}
+        {% elif key == 'results' %}
+          {% if results_count %}<span class="tab-badge">{{ results_count }}</span>{% endif %}
+        {% elif key == 'evaluations' %}
+          {% if evaluation_links_count %}<span class="tab-badge">{{ evaluation_links_count }}</span>{% endif %}
+        {% endif %}
+      </a>
+    {% endfor %}
+  </div>
+
+  {% if primary_tab == 'groups' %}
+  <nav class="review-tabs" aria-label="إعداد الحدث">
+    {% for key, label in setup_sections %}<a class="review-tab {% if tab == key %}active{% endif %}" href="?tab={{ key }}{{ group_query }}">{{ label }}</a>{% endfor %}
+  </nav>
+  {% if tab != 'groups' %}
+  <form method="get" class="toolbar event-filter"><input type="hidden" name="tab" value="{{ tab }}">
+    <label class="inline-field" for="workspace-group">
+      <span>المجموعة</span>
+      <select class="select" id="workspace-group" name="group" data-auto-submit>
+        <option value="">كل المجموعات</option>{% for group in all_groups %}<option value="{{ group.pk }}" {% if selected_group.pk == group.pk %}selected{% endif %}>{{ group.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn btn-ghost" type="submit">عرض</button></noscript>
+  </form>
+  {% endif %}
+  {% endif %}
+  {% if tab == 'overview' %}
+    {% include 'training/event_workspace/overview.html' %}
+  {% elif tab == 'groups' %}
+    {% include 'training/event_workspace/groups.html' %}
+  {% elif tab == 'schedule' %}
+    {% include 'training/event_workspace/schedule.html' %}
+  {% elif tab == 'team' %}
+    {% include 'training/event_workspace/team.html' %}
+  {% elif tab == 'resources' %}
+    {% include 'training/event_workspace/resources.html' %}
+  {% elif tab == 'costs' %}
+    {% include 'training/event_workspace/costs.html' %}
+  {% elif tab == 'nominations' %}
+    {% include 'training/event_workspace/nominations.html' %}
+  {% elif tab == 'operations' %}
+    {% include 'training/event_workspace/operations.html' %}
+  {% elif tab == 'results' %}
+    {% include 'training/event_workspace/results.html' %}
+  {% elif tab == 'evaluations' %}
+    {% include 'training/event_workspace/evaluations.html' %}
+  {% else %}
+    {% include 'training/event_workspace/history.html' %}
+  {% endif %}
+
+  {# نماذج إجراءات دورة العمل المشتركة — متاحة من أي تبويب عبر أزرار الرأس #}
+  <div class="event-modals" data-modal-scope>
+    {% if can_request_change %}
+      <section class="form-card" data-modal="request-change"><div class="form-card-head"><div class="titles"><h3>طلب تعديل الحدث</h3><p>تُطبق القيم المقترحة بعد الاعتماد فقط</p></div></div>
+        <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="request-change">
+          <div class="field"><label>تاريخ البداية المقترح</label><input class="input" type="date" name="start_date" value="{{ event.start_date|date:'Y-m-d' }}"></div>
+          <div class="field"><label>تاريخ النهاية المقترح</label><input class="input" type="date" name="end_date" value="{{ event.end_date|date:'Y-m-d' }}"></div>
+          <div class="field"><label>العدد المستهدف المقترح</label><input class="input" type="number" name="target_count" min="1" value="{{ event.target_count }}"></div>
+          <div class="field full"><label>سبب التعديل</label><textarea class="input textarea" name="reason" required maxlength="2000"></textarea></div>
+          <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إرسال طلب التعديل</button></div>
+        </form>
+      </section>
+    {% endif %}
+    {% if actions.close %}
+      <section class="form-card" data-modal="event-close"><div class="form-card-head"><div class="titles"><h3>إغلاق الحدث نهائيًا</h3><p>ملخص الإغلاق يُسجل تلقائيًا في سجل الحالة — لا يمكن الإغلاق مع مجموعات غير مكتملة أو نتائج غير معتمدة</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="سيتم إغلاق الحدث نهائيًا. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="close">
+          <div class="field"><label>ملاحظة إغلاق (اختياري)</label><input class="input" name="reason" maxlength="1000" placeholder="تُضاف إلى ملخص الإغلاق التلقائي"></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} إغلاق الحدث</button></div>
+        </form>
+      </section>
+    {% endif %}
+    {% if actions.reopen %}
+      <section class="form-card" data-modal="event-reopen"><div class="form-card-head"><div class="titles"><h3>إعادة فتح حدث مغلق</h3><p>إجراء حساس يتطلب صلاحية الاعتماد وسببًا موثقًا</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="هل تريد إعادة فتح هذا الحدث؟">{% csrf_token %}<input type="hidden" name="action" value="reopen">
+          <div class="field"><label>سبب إعادة الفتح <span class="req">*</span></label><input class="input" name="reason" required maxlength="1000"></div>
+          <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إعادة فتح الحدث</button></div>
+        </form>
+      </section>
+    {% endif %}
+    {% if actions.return %}
+      <section class="form-card" data-modal="event-return"><div class="form-card-head"><div class="titles"><h3>إرجاع الحدث للتعديل</h3><p>يتطلب سببًا موثقًا يظهر لمنشئ الحدث</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="هل تريد إرجاع هذا الحدث للتعديل؟">{% csrf_token %}<input type="hidden" name="action" value="return">
+          <div class="field"><label>سبب الإرجاع</label><input class="input" name="reason" required></div>
+          <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إرجاع الحدث</button></div>
+        </form>
+      </section>
+    {% endif %}
+    {% if undo %}
+      <section class="form-card" data-modal="event-undo"><div class="form-card-head"><div class="titles"><h3>{{ undo.label }}</h3><p>سيُعاد الحدث إلى حالة «{{ undo.target_label }}» وتُعكس آثار الخطوة الأخيرة</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="سيتم التراجع عن آخر إجراء على الحدث. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="undo">
+          <div class="field"><label>سبب التراجع</label><input class="input" name="reason" required maxlength="500" placeholder="يُسجل في سجل الحالة"></div>
+          <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} {{ undo.label }}</button></div>
+        </form>
+      </section>
+    {% endif %}
+    {% if actions.cancel %}
+      <section class="form-card" data-modal="event-cancel"><div class="form-card-head"><div class="titles"><h3>إلغاء الحدث</h3><p>يتطلب سببًا موثقًا</p></div></div>
+        <form class="form-card-body" method="post" data-confirm="سيتم إلغاء الحدث نهائيًا بعد تسجيل السبب. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+          <div class="field"><label>سبب الإلغاء</label><input class="input" name="reason" required></div>
+          <div class="form-actions"><button class="btn btn-danger" type="submit">{% icon "ban" %} إلغاء الحدث</button></div>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+

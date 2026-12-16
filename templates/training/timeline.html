@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'clock' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  <div class="page-head-actions">
+    <span class="badge info">{{ subject_status }}</span>
+    {% if back_url %}<a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>{% endif %}
+  </div>
+</div>
+
+
+{% if next_step %}
+  <div class="alert alert-info">{% icon "alert" %}<span>{{ next_step }}</span></div>
+{% endif %}
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>الخط الزمني</h3><p>تحولات الحالة والمراجعات والإشعارات المرسلة بالترتيب الزمني</p></div></div>
+  <div class="tl">
+    {% for event in events %}
+      <div class="tl-item tl-{{ event.kind }}">
+        <span class="tl-dot" aria-hidden="true">{% icon event.icon %}</span>
+        <article class="tl-card">
+          <header class="tl-top">
+            <b>{{ event.title }}</b>
+            <time class="tl-time" datetime="{{ event.at|date:'c' }}">{{ event.at|date:"d/m/Y H:i" }}</time>
+          </header>
+          {% if event.detail %}<p class="tl-detail">{{ event.detail }}</p>{% endif %}
+          <footer class="tl-meta">
+            <span class="badge {% if event.kind == 'notification' or event.severity == 'warning' %}warn{% elif event.severity == 'critical' %}danger{% elif event.kind == 'system' %}muted{% else %}info{% endif %}">{{ event.nature }}</span>
+            {% if event.actor %}<span class="chip">{% icon "user" %} {{ event.actor }}</span>{% endif %}
+            {% if event.kind == 'notification' %}
+              <span class="chip">إلى: {{ event.recipient }}</span>
+              {% if event.read_at %}<span class="chip tl-read">مقروء</span>{% else %}<span class="badge warn">غير مقروء</span>{% endif %}
+            {% endif %}
+          </footer>
+          {% if event.required_action %}<div class="tl-req">{% icon "alert" %}<span>{{ event.required_action }}</span></div>{% endif %}
+        </article>
+      </div>
+    {% empty %}
+      <div class="empty"><div class="e-ico">{% icon "clock" %}</div><b>لا توجد أحداث مسجلة</b><p>ستظهر هنا كل التحولات والإشعارات المرتبطة بهذا السجل.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

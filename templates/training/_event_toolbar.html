@@ -1,0 +1,41 @@
+{% load portal %}
+{# شريط أدوات موحّد لكل جدول: بحث وفلاتر وأعمدة، وتصدير من السيرفر للجدول نفسه #}
+<div class="dtoolbar" data-dt-scope>
+  {% if employee_page.paginator %}
+  <form method="get" class="row-actions">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    {% if request.GET.section %}<input type="hidden" name="section" value="{{ request.GET.section }}">{% endif %}
+    <input class="input" type="search" name="search" value="{{ request.GET.search }}" placeholder="{{ placeholder }}" aria-label="بحث في جميع السجلات">
+    <button class="btn btn-ghost btn-sm">بحث</button>
+    {% if request.GET.search %}<a href="?{% url_replace search='' page=1 %}">مسح</a>{% endif %}
+  </form>
+  {% if employee_page.has_previous %}<a href="?{% url_replace page=employee_page.previous_page_number %}">السابق</a>{% endif %}
+  {% if employee_page.paginator.num_pages > 1 %}<span>{{ employee_page.number }} / {{ employee_page.paginator.num_pages }}</span>{% endif %}
+  {% if employee_page.has_next %}<a href="?{% url_replace page=employee_page.next_page_number %}">التالي</a>{% endif %}
+  {% else %}
+  <label class="search">
+    <span class="ico">{% icon "search" %}</span>
+    <input type="search" name="q" placeholder="{{ placeholder|default:'بحث...' }}" aria-label="بحث في الجدول">
+    <button type="button" class="dt-clear" data-dt-clear title="مسح البحث" aria-label="مسح البحث">{% icon "close" %}</button>
+  </label>
+  <button type="button" class="btn btn-ghost btn-sm" data-dt-toggle="filters" aria-expanded="false">
+    {% icon "filter" %} فلاتر الأعمدة
+  </button>
+  {% endif %}
+  <span class="grow"></span>
+  {% if export_table %}
+  <div class="dt-menu dt-export">
+    <div class="dt-split">
+      <a class="btn btn-ghost btn-sm dt-print" href="?tab={{ tab }}&amp;table={{ export_table }}{% if export_test %}&amp;test={{ export_test }}{% endif %}{% if export_group %}&amp;group={{ export_group }}{% endif %}{% if export_day %}&amp;day={{ export_day }}{% endif %}{% if employee_page.paginator and request.GET.search %}&amp;search={{ request.GET.search|urlencode }}{% endif %}&amp;export=pdf" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>
+      <button type="button" class="btn btn-ghost btn-sm dt-caret" data-dt-toggle="export" aria-label="خيارات التصدير" aria-expanded="false">{% icon "chevrondown" %}</button>
+    </div>
+    <div class="dt-export-menu" data-dt-panel="export" hidden>
+      <a href="?tab={{ tab }}&amp;table={{ export_table }}{% if export_test %}&amp;test={{ export_test }}{% endif %}{% if export_group %}&amp;group={{ export_group }}{% endif %}{% if export_day %}&amp;day={{ export_day }}{% endif %}{% if employee_page.paginator and request.GET.search %}&amp;search={{ request.GET.search|urlencode }}{% endif %}&amp;export=pdf" target="_blank" rel="noopener">{% icon "file" %} طباعة / PDF</a>
+      <a href="?tab={{ tab }}&amp;table={{ export_table }}{% if export_test %}&amp;test={{ export_test }}{% endif %}{% if export_group %}&amp;group={{ export_group }}{% endif %}{% if export_day %}&amp;day={{ export_day }}{% endif %}{% if employee_page.paginator and request.GET.search %}&amp;search={{ request.GET.search|urlencode }}{% endif %}&amp;export=xlsx">{% icon "download" %} تصدير Excel</a>
+      <a href="?tab={{ tab }}&amp;table={{ export_table }}{% if export_test %}&amp;test={{ export_test }}{% endif %}{% if export_group %}&amp;group={{ export_group }}{% endif %}{% if export_day %}&amp;day={{ export_day }}{% endif %}{% if employee_page.paginator and request.GET.search %}&amp;search={{ request.GET.search|urlencode }}{% endif %}&amp;export=csv">{% icon "download" %} تصدير CSV</a>
+    </div>
+  </div>
+  {% else %}
+  <button type="button" class="btn btn-ghost btn-sm" data-dt-export="csv">{% icon "download" %} تصدير CSV</button>
+  {% endif %}
+</div>

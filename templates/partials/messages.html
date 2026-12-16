@@ -1,0 +1,11 @@
+{% load portal %}{% if messages %}
+<div class="flash-stack">
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }}" role="status">
+      {% if message.tags == 'success' %}{% icon "check" %}{% elif message.tags == 'error' %}{% icon "alert" %}{% else %}{% icon "bell" %}{% endif %}
+      <span class="flash-text">{{ message }}</span>
+      <button type="button" class="icon-btn sm" data-dismiss aria-label="إغلاق">{% icon "close" %}</button>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}

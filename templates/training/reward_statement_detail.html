@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "wallet" %}</span>
+  <div class="titles"><h3>بيان استحقاق {{ statement.get_category_display }}</h3><p>{{ statement.code }} · {{ statement.year }}/{{ statement.month|stringformat:"02d" }} · {{ statement.get_status_display }}</p></div>
+  <a class="btn btn-ghost" href="{% url 'training:reward_statements' %}">{% icon "chevronright" %} البيانات</a>
+  <a class="btn btn-ghost" href="?format=pdf" target="_blank" rel="noopener">PDF</a>
+  <a class="btn btn-ghost" href="?format=xlsx">Excel</a>
+  {% if can_manage and statement.status == 'Draft' %}<form method="post" data-confirm="سيُعاد احتساب البيان واستبدال سطور المسودة من التنفيذ المعتمد. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="generate"><button class="btn btn-primary" type="submit">{% icon "refresh" %} توليد المستحقات</button></form>{% endif %}
+  {% if can_manage and statement.status == 'Draft' %}<form method="post" data-confirm="إرسال بيان المكافآت للاعتماد وقفل تعديله؟">{% csrf_token %}<input type="hidden" name="action" value="submit"><button class="btn btn-gold" type="submit">{% icon "check" %} إرسال للاعتماد</button></form>{% endif %}
+  {% if can_manage and statement.status == 'Draft' %}<a class="btn btn-ghost" href="{% url 'training:reward_statement_delete' statement.pk %}">{% icon "trash" %} حذف</a>{% endif %}
+  {% if can_approve and statement.status == 'PendingApproval' %}<form method="post" data-confirm="اعتماد بيان المكافآت بإجمالي {{ statement.total_amount }}؟">{% csrf_token %}<input type="hidden" name="action" value="approve"><button class="btn btn-primary" type="submit">{% icon "check" %} اعتماد</button></form>{% endif %}
+  {% if can_approve %}<button type="button" class="btn btn-ghost" data-modal-open="stmt-return">{% icon "refresh" %} إرجاع للبيان</button>{% endif %}
+</div>
+
+<div class="kpi-grid dash-kpis">
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "clock" %}</span><div><div class="k-lbl">إجمالي الساعات</div><div class="k-val">{{ statement.total_hours }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "wallet" %}</span><div><div class="k-lbl">إجمالي المبلغ</div><div class="k-val">{{ statement.total_amount }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "users" %}</span><div><div class="k-lbl">عدد المستحقين</div><div class="k-val">{{ lines|length }}</div></div></div></div>
+</div>
+
+{% if statement.return_reason %}<div class="alert alert-warning mt-18">{% icon "alert" %}<span>سبب الإرجاع: {{ statement.return_reason }}</span></div>{% endif %}
+<div class="alert mt-18"><span>{% if not statement.generated_at %}ستظهر آلية الحساب بعد توليد المستحقات.{% elif statement.policy_snapshot.method == 'DayTiers' %}سعر الشريحة على جميع الأيام المحتسبة؛ الأيام بعد آخر شريحة مستبعدة.{% else %}حساب بالساعات؛ سقف المبلغ {{ statement.policy_snapshot.amount_cap|default:'—' }} لكل شخص خلال الشهر عبر جميع المجموعات.{% endif %} {% if statement.generated_at %}آخر احتساب: {{ statement.generated_at|date:'d/m/Y H:i' }}{% endif %}</span></div>
+
+{% if can_approve %}
+  <section class="form-card mt-18" data-modal="stmt-return">
+    <div class="form-card-head"><div class="titles"><h3>إرجاع البيان للتعديل</h3><p>يظهر سبب الإرجاع لمن أعد البيان</p></div></div>
+    <form class="form-card-body" method="post">{% csrf_token %}<input type="hidden" name="action" value="return">
+      <div class="field"><label>سبب الإرجاع</label><input class="input" name="reason" required></div>
+      <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إرجاع البيان</button></div>
+    </form>
+  </section>
+{% endif %}
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>مستحقات الأفراد</h3><p>جلسات التدريب المنفذة خلال الشهر في المجموعات والأحداث المكتملة. {% if statement.category == 'Trainer' %}يشترط تأكيد إسناد مدرب الجلسة.{% else %}يشترط سريان إسناد المنسق يوم التنفيذ.{% endif %}</p></div></div>
+  <div class="dtable-wrap"><table class="dtable"><thead><tr><th>رقم الملف</th><th>الاسم</th><th>{% if statement.policy_snapshot.method == 'DayTiers' %}أيام التنفيذ</th><th>الأيام المحتسبة{% else %}مدة التنفيذ</th><th>أجر الساعة{% endif %}</th><th>المبلغ</th><th>تفاصيل الحساب</th></tr></thead><tbody>
+  {% for line in lines %}<tr><td>{{ line.file_number }}</td><td class="cell-title">{{ line.full_name }}</td>
+    <td class="n">{% if statement.policy_snapshot.method == 'DayTiers' %}{{ line.days }}{% elif line.execution_duration %}<bdi dir="ltr">{{ line.execution_duration }}</bdi>{% else %}{{ line.hours }} ساعة{% endif %}</td>
+    <td class="n">{% if statement.policy_snapshot.method == 'DayTiers' %}{{ line.counted_days }} يوم<span class="cell-sub">مستبعد: {{ line.calculation.excluded_days }}</span>{% else %}{{ line.hourly_rate }}{% endif %}</td><td class="n">{{ line.amount }}</td>
+    <td><details><summary>عرض التفاصيل</summary>
+      {% if statement.policy_snapshot.method == 'DayTiers' %}{% for tier in line.calculation.tiers %}<p>الأيام {{ tier.from }}–{{ tier.to }}: {{ tier.days }} × {{ tier.rate }} = {{ tier.amount }}</p>{% endfor %}
+      {% else %}<p>قبل تطبيق السقف الشهري {{ line.calculation.amount_before_cap|default:line.amount }} جنيه.</p><p class="field-hint">المدة بالساعات والدقائق والثواني. يُحسب المبلغ قبل تقريب الساعات، وتُحتسب الفترات المتداخلة مرة واحدة.</p>{% endif %}
+      <ul>{% for source in line.calculation.sources %}<li>{{ source.date }} · {{ source.event }} · {{ source.group }} · {{ source.start }}–{{ source.end }}</li>{% endfor %}</ul>
+    </details></td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد سطور. راجع التنفيذ والإسناد ثم اضغط توليد المستحقات.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

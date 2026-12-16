@@ -1,0 +1,11 @@
+{% load portal %}
+{# تأكيد إجراء كجزء HTML فقط — يُرجع عند ?modal=1 ليُحقن في النافذة المنبثقة #}
+<form method="post" action="{{ request.get_full_path }}" class="form-card" novalidate data-remote-form>
+  {% csrf_token %}
+  <div class="alert alert-warning">{% icon "alert" %}<span>{{ message }}</span></div>
+  {% if reissue %}<div class="field"><label for="reissue-reason">سبب إعادة الإصدار</label><input class="input" id="reissue-reason" name="reason" maxlength="400" required></div>{% endif %}
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" data-modal-close>إلغاء</button>
+    <button class="btn {{ button_class|default:'btn-primary' }}" type="submit"{% if pending_count == 0 %} disabled{% endif %}>{{ button_label|default:'تأكيد' }}</button>
+  </div>
+</form>

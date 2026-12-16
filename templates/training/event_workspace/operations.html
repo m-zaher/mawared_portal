@@ -1,0 +1,117 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% include 'training/event_workspace/_sections_nav.html' %}
+      {% if workspace_section == 'today' %}
+      {% if operation_gaps %}<section class="ana-card">
+        <div class="ana-card-head"><h3>مجموعات تحتاج متابعة</h3></div>
+        {% for group, today, missing, incomplete in operation_gaps %}
+        <div class="form-card-body"><b>{{ group.name }}</b>
+          {% if missing %}<a class="btn btn-ghost btn-sm" href="{% url 'training:group_workspace' group.pk %}?tab=attendance&amp;day={{ today.pk }}&amp;from={{ request.get_full_path|urlencode }}">لم يُسجّل اليوم · {{ missing }}</a>{% endif %}
+          {% if incomplete %}<a class="btn btn-ghost btn-sm" href="{% url 'training:group_workspace' group.pk %}?tab=results&amp;from={{ request.get_full_path|urlencode }}">نتائج غير مكتملة · {{ incomplete }}</a>{% endif %}
+        </div>{% endfor %}
+      </section>{% endif %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>تنفيذ جلسات اليوم</h3><p>{{ today_sessions|length }} جلسة مجدولة اليوم — تابع حالة تنفيذ كل مجموعة من ملف تنسيقها</p></div></div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة أو الجلسة...' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>المجموعة</th><th>الوقت</th><th>الجلسة</th><th>المدرب</th><th>ساعات فعلية</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>{% for session in today_sessions %}<tr>
+            <td class="cell-title">{{ session.day.group.name }}</td>
+            <td class="n">{{ session.start_time|time:"H:i" }} — {{ session.end_time|time:"H:i" }}</td>
+            <td>{{ session.title|default:session.get_activity_type_display }}</td>
+            <td>{{ session.trainer.full_name|default:"—" }}</td>
+            <td class="n">{% if session.execution_status == 'Executed' %}{{ session.actual_hours }} س{% else %}—{% endif %}</td>
+            <td><span class="badge {% if session.execution_status == 'Executed' %}ok{% elif session.execution_status == 'NotExecuted' %}danger{% elif session.execution_status == 'Rescheduled' %}warn{% else %}muted{% endif %}">{{ session.get_execution_status_display }}</span></td>
+            <td class="cell-actions"><a class="btn btn-ghost btn-sm" href="{% url 'training:group_workspace' session.day.group_id %}?tab=report&amp;day={{ session.day_id }}&amp;from={{ request.get_full_path|urlencode }}">{% icon "edit" %} التنفيذ</a></td>
+          </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد جلسات مجدولة اليوم — التنفيذ يُسجَّل من ملف تنسيق كل مجموعة في تبويب «تنفيذ اليوم».</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>{% endif %}
+      {% if workspace_section == 'readiness' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>جاهزية المجموعات</h3><p>تأكيد القاعة والتجهيزات والمدربين قبل التنفيذ</p></div>{% if can_operate or can_manage %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="save-readiness">{% icon "check" %} تحديث الجاهزية</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة...'  export_table='readiness' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>المجموعة</th><th>القاعة</th><th>التجهيزات</th><th>المدربون</th><th>ملاحظات</th><th>آخر تأكيد</th></tr></thead>
+          <tbody>{% for group in groups %}<tr>
+            <td class="cell-title">{{ group.name }}<span class="cell-sub">{{ group.code }}</span></td>
+            <td>{% if group.readiness.hall_ready %}<span class="badge ok">جاهزة</span>{% else %}<span class="badge muted">غير جاهزة</span>{% endif %}</td>
+            <td>{% if group.readiness.equipment_ready %}<span class="badge ok">جاهزة</span>{% else %}<span class="badge muted">غير جاهزة</span>{% endif %}</td>
+            <td>{% if group.readiness.trainer_ready %}<span class="badge ok">جاهزون</span>{% else %}<span class="badge muted">غير جاهزين</span>{% endif %}</td>
+            <td>{{ group.readiness.notes|default:"—" }}</td>
+            <td>{% if group.readiness.confirmed_at %}{{ group.readiness.confirmed_at|date:"d/m/Y H:i" }}<span class="cell-sub">{{ group.readiness.confirmed_by }}</span>{% else %}—{% endif %}</td>
+          </tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد مجموعات.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>{% endif %}
+
+      {% if workspace_section == 'issues' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>المشكلات التشغيلية</h3><p>تسجيل المشكلات ومتابعة حلها</p></div>{% if can_operate or can_manage %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="add-issue">{% icon "alert" %} تسجيل مشكلة</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث في المشكلات...' export_table='issues' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>المجموعة</th><th>التصنيف</th><th>الوصف</th><th>الحالة</th><th>الحل</th><th>أُبلغ عنها</th><th></th></tr></thead>
+          <tbody>{% for issue in group_issues %}<tr>
+            <td class="cell-title">{{ issue.group.name }}</td>
+            <td>{{ issue.get_category_display|default:issue.category }}</td>
+            <td>{{ issue.description }}</td>
+            <td><span class="badge {% if issue.status == 'Resolved' %}ok{% else %}warn{% endif %}">{{ issue.get_status_display }}</span></td>
+            <td>{{ issue.resolution|default:"—" }}</td>
+            <td>{{ issue.reported_by }}{% if issue.created_at %}<span class="cell-sub">{{ issue.created_at|date:"d/m/Y H:i" }}</span>{% endif %}</td>
+            <td class="cell-actions">{% if issue.status != 'Resolved' %}<form class="row-actions" method="post">{% csrf_token %}<input type="hidden" name="action" value="resolve-issue"><input type="hidden" name="issue" value="{{ issue.pk }}"><input class="input input-sm" name="resolution" placeholder="الحل" required><button class="btn btn-ghost btn-sm" type="submit">{% icon "check" %} حل</button></form>{% endif %}</td>
+          </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد مشكلات مسجلة.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>{% endif %}
+
+      {% if workspace_section == 'completion' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>تقارير الإتمام</h3><p>يُحسب العدد والساعات ونسبة الحضور تلقائيًا من الترشيحات والجلسات والنتائج</p></div>{% if can_operate or can_manage %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="submit-completion">{% icon "file" %} تقرير إتمام</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة...'  export_table='completion' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>المجموعة</th><th>المتدربون</th><th>الساعات الفعلية</th><th>نسبة الحضور</th><th>أُرسل بواسطة</th><th>ملاحظات</th></tr></thead>
+          <tbody>{% for group in groups %}<tr>
+            <td class="cell-title">{{ group.name }}</td>
+            <td class="n">{{ group.completion_report.trainees_count|default:0 }}</td>
+            <td class="n">{{ group.completion_report.actual_hours|default:0|floatformat:1 }}</td>
+            <td class="n">{{ group.completion_report.attendance_percent|default:0|floatformat:1 }}%</td>
+            <td>{% if group.completion_report.submitted_at %}{{ group.completion_report.submitted_by }}<span class="cell-sub">{{ group.completion_report.submitted_at|date:"d/m/Y H:i" }}</span>{% else %}—{% endif %}</td>
+            <td>{{ group.completion_report.notes|default:"—" }}</td>
+          </tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد مجموعات.</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>{% endif %}
+
+      {% if workspace_section == 'attendance' %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>تسجيل الحضور</h3><p>اختر مجموعة لتسجيل حضور المتدربين في أيامها.</p></div></div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة...'  export_table='attendance' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>المجموعة</th><th>الفترة</th><th>المؤكد</th><th>الأيام</th><th></th></tr></thead><tbody>{% for group in groups %}<tr><td class="cell-title">{{ group.name }}</td><td>{{ group.start_date|date:"d/m/Y" }} — {{ group.end_date|date:"d/m/Y" }}</td><td class="n">{{ group.confirmed_total }}</td><td class="n">{{ group.days.count }}</td><td><a class="btn btn-ghost btn-sm" href="{% url 'training:group_workspace' group.pk %}?tab=attendance&amp;from={{ request.get_full_path|urlencode }}">{% icon "check" %} تسجيل الحضور</a></td></tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد مجموعات.</td></tr>{% endfor %}</tbody></table></div>
+      </section>
+      {% endif %}
+
+      {% if can_operate or can_manage %}
+        <section class="form-card" data-modal="save-readiness">
+          <div class="form-card-head"><div class="titles"><h3>تحديث الجاهزية</h3><p>حدد المجموعة وحالة كل عنصر</p></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="save-readiness">
+            <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field full"><label class="chk"><input type="checkbox" name="hall_ready"> القاعة جاهزة</label></div>
+            <div class="field full"><label class="chk"><input type="checkbox" name="equipment_ready"> التجهيزات جاهزة</label></div>
+            <div class="field full"><label class="chk"><input type="checkbox" name="trainer_ready"> المدربون جاهزون</label></div>
+            <div class="field full"><label>ملاحظات</label><input class="input" name="notes" maxlength="500"></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الجاهزية</button></div>
+          </form>
+        </section>
+        <section class="form-card" data-modal="add-issue">
+          <div class="form-card-head"><div class="titles"><h3>تسجيل مشكلة</h3><p>سجل أي عائق تشغيلي على مجموعة</p></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-issue">
+            <div class="field"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>التصنيف</label><select class="select" name="category">{% for value, label in issue_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="field full"><label>الوصف</label><textarea class="input textarea" name="description" required maxlength="2000"></textarea></div>
+            <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "alert" %} تسجيل المشكلة</button></div>
+          </form>
+        </section>
+        <section class="form-card" data-modal="submit-completion">
+          <div class="form-card-head"><div class="titles"><h3>إنشاء تقرير إتمام</h3><p>يُعاد الحساب من بيانات الحضور والنتائج عند الإنشاء</p></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="submit-completion">
+            <div class="field"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>ملاحظات</label><input class="input" name="notes"></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} إنشاء التقرير</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

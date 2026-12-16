@@ -1,0 +1,22 @@
+{% load portal %}
+<tr class="dt-filters" data-dt-panel="filters"{% if not table_show_filters %} hidden{% endif %}>
+  {% for col in table_columns %}
+    <th>
+      {% if col.filter == 'none' %}
+        <span class="dt-nofilter">—</span>
+      {% elif col.filter == 'select' %}
+        <div class="dt-filter">
+          <select class="select" name="f_{{ col.key }}" data-dt-filter>
+            <option value="">الكل</option>
+            {% for opt in col.options %}<option value="{{ opt.value }}"{% if opt.value == col.value %} selected{% endif %}>{{ opt.label }}</option>{% endfor %}
+          </select>
+        </div>
+      {% else %}
+        <div class="dt-filter">
+          <input class="input" type="text" name="f_{{ col.key }}" value="{{ col.value }}" placeholder="تصفية..." data-dt-filter>
+          {% if col.value %}<button type="button" class="dt-clear" data-dt-clear title="مسح الفلتر" aria-label="مسح الفلتر">{% icon "close" %}</button>{% endif %}
+        </div>
+      {% endif %}
+    </th>
+  {% endfor %}
+</tr>

@@ -1,0 +1,115 @@
+{% load portal %}
+<div class="pl-form-section full">
+  <div class="form-grid">
+    <div class="field">
+      <label>مصدر البند</label>
+      <select class="select js-item-source" name="source_type">
+        <option value="Need">من احتياجات</option>
+        <option value="CentralInitiative">مبادرة مركزية</option>
+      </select>
+    </div>
+    <div class="field" data-initiative-field hidden>
+      <label>البرنامج <span class="req">*</span></label>
+      <select class="select" name="program" data-program-select>
+        <option value="">—</option>
+        {% for p in programs %}
+        <option value="{{ p.pk }}">{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>عنوان البند <span class="req" data-title-req hidden>*</span></label>
+      <input class="input" name="title" data-title-input maxlength="200">
+      <p class="field-hint" data-title-hint>يُعبأ تلقائيًا من الاحتياج المختار، ويصبح إجباريًا عند اختيار «مبادرة مركزية».</p>
+    </div>
+    <div class="field" data-initiative-field hidden>
+      <label>مبرر المبادرة <span class="req">*</span></label>
+      <textarea class="input textarea" name="initiative_reason" rows="2"></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="pl-form-section full" data-needs-field>
+  <div class="pl-need-head">
+    <label>الاحتياجات <span class="req">*</span></label>
+    <input class="input pl-need-search" type="search" data-need-search placeholder="ابحث بالكود أو العنوان أو الوحدة">
+  </div>
+  <p class="field-hint">مطلوب احتياج واحد على الأقل عند المصدر «من احتياجات»، وتُشتق منه الوحدات والوظائف.</p>
+  <div class="need-picker pl-need-picker" data-need-picker>
+    {% for card in need_pool %}
+    <label class="need-pick" data-need-row data-search="{{ card.search_text }}">
+      <input type="checkbox" name="need" value="{{ card.need.pk }}"
+             data-need-code="{{ card.need.code }}"
+             data-need-title="{{ card.need.title }}"
+             data-need-cap="{{ card.cap }}"
+             data-need-remaining="{{ card.remaining }}"
+             data-need-category="{{ card.category_id|default:'' }}"
+             data-need-program="{{ card.need.proposed_program_id|default:'' }}"
+             data-need-missing="{{ card.missing_data|yesno:'1,0' }}"
+             data-need-jobs="{{ card.job_ids }}"
+             {% if not card.remaining and not card.plan_allocated %}disabled{% endif %}>
+      <span class="need-name">{{ card.need.code }} — {{ card.need.title }}
+        <em class="muted">{{ card.need.org_unit_name }} · متبقٍ {{ card.remaining }}</em>
+      </span>
+      <input class="input need-alloc" type="number" name="alloc_{{ card.need.pk }}" min="1" placeholder="العدد" data-need-alloc>
+    </label>
+    {% empty %}
+    <p class="muted">لا توجد احتياجات معتمدة قابلة للتوزيع.</p>
+    {% endfor %}
+  </div>
+  <div class="pl-alloc-summary" data-alloc-summary>المستهدف: 0</div>
+</div>
+
+<div class="pl-form-section full">
+  <div class="form-grid">
+    <div class="field" data-initiative-field hidden>
+      <label>نوع التنفيذ <span class="req">*</span></label>
+      <select class="select" name="delivery_type">
+        <option value="Internal">داخلي</option>
+        <option value="External">خارجي</option>
+      </select>
+    </div>
+    <div class="field" data-initiative-field hidden>
+      <label>الأولوية <span class="req">*</span></label>
+      <select class="select" name="priority">
+        <option value="High">مرتفعة</option>
+        <option value="Medium" selected>متوسطة</option>
+        <option value="Low">منخفضة</option>
+      </select>
+    </div>
+    <div class="field" data-initiative-field hidden>
+      <label>العدد المستهدف <span class="req">*</span></label>
+      <input class="input" type="number" name="target_count" min="1" value="1">
+    </div>
+    <div class="field" data-initiative-field hidden>
+      <label>عدد المجموعات <span class="req">*</span></label>
+      <input class="input" type="number" name="groups_count" min="1" value="1">
+    </div>
+    <div class="field">
+      <label>الفترة من</label>
+      <input class="input" type="date" name="period_from" min="{{ plan_start }}" max="{{ plan_end }}">
+    </div>
+    <div class="field">
+      <label>الفترة إلى</label>
+      <input class="input" type="date" name="period_to" min="{{ plan_start }}" max="{{ plan_end }}">
+    </div>
+    <div class="field">
+      <label>التكلفة التقديرية</label>
+      <input class="input" type="number" step="0.01" name="estimated_cost" min="0" value="0">
+    </div>
+    <div class="field full" data-initiative-field hidden>
+      <label>الوحدات المستهدفة</label>
+      <div class="org-picker" data-org-picker data-multiple="1" data-output="json" data-name="unit_codes" data-placeholder="اختيار الوحدات من الهيكل التنظيمي"></div>
+    </div>
+    <div class="field">
+      <label>الوظائف المستهدفة</label>
+      <select class="select" name="jobs" multiple size="4">{% for item in jobs %}<option value="{{ item.pk }}" {% if not item.is_active %}disabled{% endif %}>{{ item.name }}{% if not item.is_active %} (غير مفعلة){% endif %}</option>{% endfor %}</select>
+      <p class="field-hint" data-jobs-lock-hint hidden>الوظائف موروثة من الاحتياجات المختارة ولا يمكن تعديلها إلا عند عدم وجود وظائف لهذه الاحتياجات.</p>
+      <p class="field-hint" data-jobs-empty-hint hidden>لا توجد وظائف مستهدفة مسجلة على الاحتياجات المختارة؛ يمكنك اختيارها يدويًا.</p>
+    </div>
+    <div class="field">
+      <label>ملاحظات وموارد لازمة</label>
+      <textarea class="input textarea" name="notes" rows="2"></textarea>
+    </div>
+  </div>
+</div>

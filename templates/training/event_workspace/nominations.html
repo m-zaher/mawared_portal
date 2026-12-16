@@ -1,0 +1,107 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% include 'training/event_workspace/_sections_nav.html' %}
+      {% if workspace_section == 'requests' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>طلبات الترشيح</h3><p>حصص الوحدات والمؤكد والمتبقي لكل طلب</p></div></div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الوحدة...' export_table='requests' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>الوحدة</th><th>الحصة</th><th>مؤكد</th><th>مفوّض</th><th>متبقي</th><th>آخر موعد</th><th>الحالة</th><th></th></tr></thead><tbody>{% for row in requests %}<tr><td class="cell-title">{{ row.org_unit_name }}{% if not row.manager_username %}<span class="cell-sub hint-warning">لم يُحدد حساب مدير الوحدة؛ راجع بيانات المسؤول قبل الإرسال.</span>{% endif %}</td><td class="n">{{ row.requested_count }}</td><td class="n">{{ row.confirmed_count }}</td><td class="n">{{ row.delegated_count }}</td><td class="n">{{ row.remaining_count }}</td><td>{{ row.deadline|date:"d/m/Y H:i"|default:"—" }}</td><td><span class="badge {% if row.status == 'Completed' %}ok{% elif row.status == 'Open' %}info{% else %}muted{% endif %}">{{ row.get_status_display }}</span></td><td class="cell-actions"><div class="row-actions"><a class="btn btn-ghost btn-sm" href="{% url 'training:nomination_detail' row.pk %}?from={{ request.get_full_path|urlencode }}">فتح</a> <a class="btn btn-ghost btn-sm" href="{% url 'training:timeline' 'nomination' row.pk %}" title="السجل الزمني">{% icon "clock" %} السجل</a></div></td></tr>{% empty %}<tr><td colspan="8" class="muted ta-center">حدد توزيع الوحدات داخل مجموعة لإنشاء طلبات الترشيح تلقائيًا.</td></tr>{% endfor %}</tbody></table></div>
+      </section>{% endif %}
+      {% if workspace_section == 'delegations' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>تفويضات الترشيح</h3><p>تنازل وحدة مستهدفة عن جزء من حصتها لوحدة أخرى لترشيح موظفيها مكانها</p></div>{% if can_nominate %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="create-delegation">{% icon "layers" %} تفويض ترشيح</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث في التفويضات...' export_table='delegations' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>من وحدة</th><th>إلى وحدة</th><th>المدير المفوض</th><th>العدد</th><th>آخر موعد</th><th>الحالة</th><th>ملاحظات</th><th></th></tr></thead>
+          <tbody>{% for row in delegations %}<tr>
+            <td class="cell-title">{{ row.from_org_unit_name|default:row.from_org_unit_code }}{% if row.from_org_unit_name %}<span class="cell-sub">{{ row.from_org_unit_code }}</span>{% endif %}</td>
+            <td>{{ row.to_org_unit_name }}<span class="cell-sub">{{ row.to_org_unit_code }}</span></td>
+            <td>{{ row.to_manager_name|default:"—" }}{% if row.to_manager_file_number %}<span class="cell-sub">{{ row.to_manager_file_number }}</span>{% endif %}</td>
+            <td class="n">{{ row.delegated_count }}</td>
+            <td>{{ row.deadline|date:"d/m/Y H:i"|default:"—" }}</td>
+            <td><span class="badge {% if row.status == 'Active' %}ok{% else %}muted{% endif %}">{% if row.status == 'Active' %}نشط{% else %}مسحوب{% endif %}</span></td>
+            <td>{{ row.notes|default:"—" }}</td>
+            <td class="cell-actions">{% if can_nominate and row.status == 'Active' %}<form method="post" data-confirm="هل تريد سحب هذا التفويض؟">{% csrf_token %}<input type="hidden" name="action" value="revoke-delegation"><input type="hidden" name="delegation" value="{{ row.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} سحب</button></form>{% endif %}</td>
+          </tr>{% empty %}<tr><td colspan="8" class="muted ta-center">لا توجد تفويضات.</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if can_nominate %}
+          <form class="form-card-body form-grid" method="post" data-modal="create-delegation" data-modal-title="تفويض حصة ترشيح إلى وحدة أخرى">{% csrf_token %}<input type="hidden" name="action" value="create-delegation">
+            <div class="field"><label>الوحدة الأصلية</label><select class="select" name="from_org_unit" required>{% for unit in target_units %}<option value="{{ unit.org_unit_code }}">{{ unit.org_unit_name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>الوحدة المفوض إليها</label>
+              <div class="org-picker" data-org-picker data-name="to_org_unit" data-placeholder="اختيار الوحدة من SAP"></div>
+            </div>
+            <div class="field"><label>رقم ملف المدير المفوض</label><input class="input" name="to_manager_file_number"></div>
+            <div class="field"><label>العدد المفوض</label><input class="input" type="number" name="delegated_count" min="1" value="1" required></div>
+            <div class="field"><label>آخر موعد</label><input class="input" type="datetime-local" name="deadline"></div>
+            <div class="field full"><label>ملاحظات</label><input class="input" name="notes"></div>
+            <div class="form-card-foot full"><button class="btn btn-primary btn-sm" type="submit">{% icon "plus" %} إضافة تفويض</button></div>
+          </form>
+        {% endif %}
+      </section>{% endif %}
+      {% if workspace_section == 'people' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>قائمة المرشحين</h3><p>كل الترشيحات على الحدث</p></div>{% if can_direct_nominate %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="add-nomination">{% icon "usercheck" %} ترشيح مباشر</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الموظف أو الوحدة...' export_table='people' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>الموظف</th><th>الوحدة</th><th>المجموعة</th><th>الحالة</th><th></th></tr></thead><tbody>{% for item in nominations %}<tr><td class="cell-title">{{ item.employee_name }}<span class="cell-sub">{{ item.employee_file_number }}</span></td><td>{{ item.org_unit_name }}</td><td>{{ item.group.name }}</td><td><span class="badge {% if item.status == 'Confirmed' %}ok{% elif item.status == 'Apology' %}warn{% elif item.status == 'Cancelled' %}muted{% else %}info{% endif %}">{{ item.get_status_display }}</span></td>
+          <td class="cell-actions">{% if can_nominate and item.status != 'Cancelled' %}
+            {% if item.status != 'Confirmed' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="nomination-confirm"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "check" %} تأكيد</button></form>{% endif %}
+            <form method="post" data-confirm="هل تريد إلغاء ترشيح {{ item.employee_name }}؟">{% csrf_token %}<input type="hidden" name="action" value="nomination-cancel"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} إلغاء</button></form>
+          {% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد ترشيحات.</td></tr>{% endfor %}</tbody></table></div>
+        {% if nominations_total > nominations|length %}<p class="field-hint">يتم عرض أول 200 ترشيح من أصل {{ nominations_total }} — استخدم البحث للتصفية.</p>{% endif %}
+      </section>{% endif %}
+      {% if can_direct_nominate %}
+      <section class="form-card" data-modal="add-nomination" data-modal-wide>
+        <div class="form-card-head"><div class="titles"><h3>ترشيح مباشر</h3><p>يُقيّد الترشيح بسعة المجموعة، ويُحوَّل الزائد إلى قائمة الانتظار</p></div></div>
+        <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-nomination">
+          <div class="field"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }} — {{ group.code }}</option>{% endfor %}</select></div>
+          <div class="field"><label>الوحدة المستهدفة</label><select class="select" name="target_unit"><option value="">— بدون تحديد —</option>{% for unit in target_units %}<option value="{{ unit.pk }}">{{ unit.org_unit_name }}</option>{% endfor %}</select></div>
+          <div class="field full"><label for="id_eligible_employee">الموظف المؤهل</label>
+            <select class="select" id="id_eligible_employee" name="employee_file_number" required>
+              <option value="">— اختر الموظف من بيانات SAP —</option>
+              {% for employee in eligible_employees %}<option value="{{ employee.file_number }}">{{ employee.full_name }} — {{ employee.job_title|default:"بدون وظيفة" }} · {{ employee.org_unit_name }}</option>{% endfor %}
+            </select>
+            <div class="field-hint">{% if eligible_employees %}قائمة الموظفين النشطين بلا ترشيح سابق على الحدث.{% else %}لا يوجد موظفون مؤهلون؛ راجع الوحدات والوظائف المستهدفة.{% endif %}</div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"{% if not eligible_employees %} disabled{% endif %}>{% icon "usercheck" %} ترشيح</button></div>
+        </form>
+      </section>
+      {% endif %}
+      {% if can_add_apology %}
+      <section class="form-card" data-modal="add-apology" data-modal-wide>
+        <div class="form-card-head"><div class="titles"><h3>تسجيل اعتذار أو استبدال</h3><p>يُنشأ الطلب بحالة «قيد الاعتماد» وتتم مراجعته من نفس الجدول</p></div></div>
+        <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-apology">
+          <div class="field"><label>المرشح</label><select class="select" name="nomination" required>{% for item in apology_candidates %}<option value="{{ item.row.pk }}">{{ item.label }}</option>{% endfor %}</select>
+            <div class="field-hint">{% if not apology_candidates %}لا توجد ترشيحات نشطة في هذا الحدث.{% endif %}</div></div>
+          <div class="field"><label>النوع</label><select class="select" name="type"><option value="Apology">اعتذار</option><option value="Substitution">استبدال</option></select></div>
+          <div class="field"><label>السبب</label><select class="select" name="reason">{% for value, label in apology_reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="field"><label>رقم ملف البديل</label><input class="input" name="substitute_file_number" placeholder="مطلوب فقط عند الاستبدال"></div>
+          <div class="field full"><label>ملاحظات</label><input class="input" name="notes" maxlength="500"></div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit"{% if not apology_candidates %} disabled{% endif %}>{% icon "check" %} تسجيل الطلب</button></div>
+        </form>
+      </section>
+      {% endif %}
+      {% if workspace_section == 'apologies' %}<section class="ana-card">
+        <div class="ana-card-head"><div><h3>طلبات الاعتذار والاستبدال</h3><p>الطلبات الواردة من الوحدات أو المسجلة يدويًا وتحتاج إلى البت</p></div>{% if can_add_apology %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="add-apology">{% icon "plus" %} تسجيل اعتذار</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الموظف أو السبب...' export_table='apologies' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>الموظف</th><th>المجموعة</th><th>النوع</th><th>السبب</th><th>ملاحظات</th><th>البديل</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+          <tbody>{% for item in apologies %}<tr>
+            <td class="cell-title">{{ item.row.nomination.employee_name }}<span class="cell-sub">{{ item.row.nomination.employee_file_number }}</span></td>
+            <td>{{ item.row.nomination.group.name }}</td>
+            <td>{{ item.row.get_type_display }}</td>
+            <td>{{ item.reason_label }}</td>
+            <td>{{ item.row.notes|default:"—" }}</td>
+            <td>{% if item.row.substitute_name %}{{ item.row.substitute_name }}<span class="cell-sub">{{ item.row.substitute_file_number }}</span>{% else %}—{% endif %}</td>
+            <td><span class="badge {% if item.row.status == 'Approved' %}ok{% elif item.row.status == 'Rejected' %}danger{% else %}warn{% endif %}">{{ item.row.get_status_display }}</span></td>
+            <td class="cell-actions">
+              {% if can_review_apologies and item.row.status == 'PendingApproval' %}
+                <form method="post" data-confirm="هل تريد اعتماد الاعتذار وتحديث الترشيح؟">{% csrf_token %}<input type="hidden" name="action" value="approve-apology"><input type="hidden" name="apology" value="{{ item.row.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "check" %} اعتماد</button></form>
+                <form class="row-actions" method="post">{% csrf_token %}<input type="hidden" name="action" value="reject-apology"><input type="hidden" name="apology" value="{{ item.row.pk }}">
+                  <input class="input input-sm" name="reason" placeholder="سبب الرفض" required>
+                  <button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} رفض</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>{% empty %}<tr><td colspan="8" class="muted ta-center">لا توجد طلبات اعتذار.</td></tr>{% endfor %}</tbody>
+        </table></div>
+        {% if apologies_total > apologies|length %}<p class="field-hint">يتم عرض أحدث 200 طلب من أصل {{ apologies_total }} — استخدم البحث للتصفية.</p>{% endif %}
+      </section>{% endif %}
+    </div>
+

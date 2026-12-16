@@ -1,0 +1,351 @@
+﻿{% extends 'base.html' %}
+{% load portal %}
+{% load l10n %}
+{% load static %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "calendar" %}</span>
+  <div class="titles">
+    <h3>{{ plan.name }}</h3>
+    <p>{{ plan.code }} · سنة {{ plan.year }} · إصدار v{{ plan.version_no }}</p>
+  </div>
+  <div class="page-head-actions">
+    <span class="badge {% if plan.status == 'Approved' %}ok{% elif plan.status == 'InProgress' %}info{% elif plan.status == 'PendingApproval' %}warn{% elif plan.status == 'Returned' %}danger{% else %}muted{% endif %}">{{ plan.get_status_display }}</span>
+    <a class="btn btn-ghost" href="{% url 'training:plans' %}">{% icon "chevronright" %} الخطط</a>
+    <a class="btn btn-ghost" href="{% url 'training:plan_pdf' plan.pk %}" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>
+    {% if can_submit %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="submit"><button class="btn btn-gold" type="submit">{% icon "upload" %} إرسال للاعتماد</button></form>{% elif can_approve_now %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve"><button class="btn btn-primary" type="submit">{% icon "check" %} اعتماد الخطة</button></form>{% endif %}
+    {% if can_edit_plan or can_return or can_close or can_delete or can_duplicate %}
+      <details class="actions-menu" name="plan-header-actions">
+        <summary class="btn btn-ghost">{% icon "menu" %} إجراءات</summary>
+        <div class="actions-menu-list">
+          <a class="actions-menu-item" href="{% url 'training:timeline' 'plan' plan.pk %}">{% icon "clock" %} السجل الزمني</a>
+          {% if can_edit_plan %}<a class="actions-menu-item" href="{% url 'training:plan_edit' plan.pk %}" data-form-modal data-modal-title="تعديل الخطة">{% icon "edit" %} تعديل الخطة</a>{% endif %}
+          {% if can_duplicate %}<form method="post" data-confirm="سيتم نسخ بنود الخطة دون تخصيصات الاحتياجات. اربط الاحتياجات المتاحة في النسخة قبل إرسالها للاعتماد. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="duplicate"><button class="actions-menu-item" type="submit">{% icon "copy" %} نسخ الخطة</button></form>{% endif %}
+          {% if can_return %}<button type="button" class="actions-menu-item" data-modal-open="plan-return">{% icon "refresh" %} إرجاع للتعديل</button>{% endif %}
+          {% if can_close %}<form method="post" data-confirm="سيتم إغلاق الخطة. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="close"><button class="actions-menu-item" type="submit">{% icon "ban" %} إغلاق الخطة</button></form>{% endif %}
+          {% if can_delete %}<form method="post" data-confirm="سيتم حذف الخطة وبنودها نهائيًا. متابعة؟">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="actions-menu-item hint-danger" type="submit">{% icon "trash" %} حذف الخطة</button></form>{% endif %}
+        </div>
+      </details>
+    {% else %}
+      <a class="btn btn-ghost" href="{% url 'training:timeline' 'plan' plan.pk %}">{% icon "clock" %} السجل الزمني</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="alert alert-{{ state_note.tone }} mt-18 pl-state" data-plan-state>
+  {% icon state_note.icon %}
+  <div class="pl-state-body">
+    <b>{{ state_note.title }}</b>
+    <p>{{ state_note.body }}</p>
+  </div>
+  <div class="pl-state-actions">
+    {% if can_create_events %}<a class="btn btn-ghost btn-sm" href="{% url 'training:events' %}">{% icon "calendar" %} فتح الأحداث</a>{% endif %}
+  </div>
+</div>
+
+{% if plan.status == 'Returned' and plan.return_reason %}<div class="alert alert-warning mt-18">{% icon "alert" %}<span>سبب الإرجاع: {{ plan.return_reason }}</span></div>{% endif %}
+
+<div data-modal-scope data-plan-workspace data-plan-editable="{{ can_edit_items|yesno:'1,0' }}" data-plan-start="{{ plan_start|escapejs }}" data-plan-end="{{ plan_end|escapejs }}">
+  {% if can_edit_items %}
+  <section class="pl-quest mt-18">
+    <div class="pl-quest-lead">
+      <span class="pl-quest-ico">{% icon "chart" %}</span>
+      <div>
+        <b>تقدّم تكوين الخطة</b>
+        <small>{{ items|length }} بندًا · {{ complete_items }} مكتمل البيانات{% if linked_needs %} · {{ linked_needs }} احتياجًا مرتبطًا{% endif %}</small>
+      </div>
+    </div>
+    <div class="pl-quest-meter">
+      <div class="pl-meter"><span data-meter="{{ readiness|unlocalize }}"></span></div>
+      <b>اكتمال التكوين {{ readiness }}%</b>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="kpi-grid dash-kpis pl-kpis mt-18">
+    <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "list" %}</span><div><div class="k-lbl">البنود</div><div class="k-val">{{ items|length }}</div></div></div></div>
+    <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "users" %}</span><div><div class="k-lbl">المستهدف</div><div class="k-val">{{ totals.target }}</div></div></div></div>
+    {% if show_execution %}
+    <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "check" %}</span><div><div class="k-lbl">استكملوا</div><div class="k-val">{{ totals.completed }}</div></div></div></div>
+    <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "award" %}</span><div><div class="k-lbl">اجتازوا</div><div class="k-val">{{ totals.passed }}</div></div></div></div>
+    {% endif %}
+    <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "wallet" %}</span><div><div class="k-lbl">الميزانية التقديرية</div><div class="k-val">{{ totals.budget|floatformat:0 }}</div></div></div></div>
+  </div>
+
+  <div class="pl-workspace mt-18">
+    <section class="pl-board">
+      <div class="pl-panel-head">
+        <div><h3>بنود الخطة</h3><p>{% if can_edit_items %}رتّب البنود بالمقبض أو السحب، أو استخدم أزرار التحريك ▲▼، أو رتّب من لوحة المفاتيح بأسهم ▲▼ على المقبض. اسحب احتياجًا إلى بند قائم أو إلى منطقة الإفلات لإنشاء بند جديد.{% else %}بنود الخطة معروضة للعرض فقط في هذه الحالة؛ التعديل والترتيب متاحان في المسودة أو بعد إرجاع الخطة.{% endif %}</p></div>
+        {% if can_edit_items %}<button type="button" class="btn btn-primary btn-sm" data-modal-open="plan-item" data-new-item>{% icon "plus" %} بند جديد</button>{% else %}<span class="badge muted" title="التعديل والترتيب متاحان في المسودة أو بعد إرجاع الخطة">{% icon "shield" %} وضع مقفل</span>{% endif %}
+      </div>
+      <div class="pl-items" data-items-board>
+        {% for row in items %}
+        <article class="pl-item" data-item-card data-item-id="{{ row.item.pk }}" data-has-events="{{ row.stats.active_events }}" data-item-source="{{ row.item.source_type }}" data-item-category="{{ row.group_category_id|default:'' }}" data-item-program="{{ row.item.program_id|default:'' }}">
+          <div class="pl-item-head">
+            {% if can_edit_items %}<button type="button" class="pl-grip" data-item-drag draggable="true" title="اسحب لإعادة الترتيب" aria-label="إعادة ترتيب البند">{% icon "grip" %}</button>{% endif %}
+            <span class="pl-item-index" data-item-index>{{ forloop.counter }}</span>
+            <div class="pl-item-title">
+              <b>{{ row.item.title }}</b>
+              <small>{{ row.item.program.name|default:"بدون برنامج" }}{% if row.item.source_type == 'CentralInitiative' %} · مبادرة مركزية{% endif %}</small>
+            </div>
+            <span class="badge {% if row.item.status == 'Completed' %}ok{% elif row.item.status == 'InProgress' %}info{% else %}muted{% endif %}">{{ row.item.get_status_display }}</span>
+            <span class="pl-prio {{ row.item.priority|lower }}">{{ row.item.get_priority_display }}</span>
+            {% if row.stats.active_events %}<span class="badge warn" title="مرتبط بأحداث تدريبية">مرتبط بأحداث</span>{% endif %}
+            {% if can_edit_items or can_create_events %}
+            <div class="pl-item-actions">
+              {% if can_edit_items %}
+              <div class="pl-move" role="group" aria-label="ترتيب البند" title="تحريك البند لأعلى أو لأسفل">
+                <button type="button" class="pl-move-btn" data-item-move="up" aria-label="تحريك البند لأعلى"{% if forloop.first %} disabled{% endif %}>{% icon "up" %}</button>
+                <button type="button" class="pl-move-btn" data-item-move="down" aria-label="تحريك البند لأسفل"{% if forloop.last %} disabled{% endif %}>{% icon "down" %}</button>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" data-modal-open="plan-item-edit" data-edit-item data-item-id="{{ row.item.pk }}" data-item="{{ row.edit_json }}" title="تعديل البند">{% icon "edit" %}<span class="pl-act-lbl">تعديل</span></button>
+              {% endif %}
+              {% if can_create_events %}{% if row.remaining_target %}<a class="btn btn-ghost btn-sm" href="{% url 'training:event_create' %}?plan_item={{ row.item.pk }}" data-form-modal data-modal-title="إنشاء حدث من بند الخطة" title="المتبقي {{ row.remaining_target }} من مستهدف البند">{% icon "calendar" %}<span class="pl-act-lbl">إنشاء حدث</span></a>{% else %}<span class="muted" title="افتح أحد الأحداث المرتبطة لمتابعته">المستهدف موزع بالكامل</span>{% endif %}{% endif %}
+              {% if can_edit_items %}
+                {% if row.stats.active_events %}
+                <button class="btn btn-ghost btn-sm" type="button" disabled title="لا يمكن حذف بند مرتبط بأحداث تدريبية">{% icon "trash" %}<span class="pl-act-lbl">حذف</span></button>
+                {% else %}
+                <form method="post" data-confirm="حذف البند «{{ row.item.title }}»؟">{% csrf_token %}<input type="hidden" name="action" value="delete-item"><input type="hidden" name="item" value="{{ row.item.pk }}"><button class="btn btn-ghost btn-sm" type="submit" title="حذف البند">{% icon "trash" %}<span class="pl-act-lbl">حذف</span></button></form>
+                {% endif %}
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+
+          {% if can_edit_items %}<details class="pl-checks">
+            <summary class="pl-checks-summary">
+              <span class="pl-checks-lbl">اكتمال البيانات</span>
+              <span class="pl-meter"><span data-meter="{{ row.completeness|unlocalize }}"></span></span>
+              <b>{{ row.completeness }}%</b>
+            </summary>
+            <div class="pl-checks-list">
+              {% for check in row.checks %}<span class="pl-check {% if check.ok %}ok{% endif %}">{% if check.ok %}{% icon "check" %}{% else %}{% icon "dot" %}{% endif %} {{ check.label }}</span>{% endfor %}
+            </div>
+          </details>{% endif %}
+
+          <div class="pl-facts">
+            <div><small>المستهدف</small><b>{{ row.item.target_count }}</b></div>
+            <div><small>المجموعات</small><b>{{ row.groups_count }}</b></div>
+            <div class="wide"><small>الفترة</small><b>{% if row.item.period_from %}{{ row.item.period_from|date:"d/m/Y" }}{% else %}—{% endif %} — {% if row.item.period_to %}{{ row.item.period_to|date:"d/m/Y" }}{% else %}—{% endif %}</b></div>
+            <div><small>التكلفة</small><b>{{ row.item.estimated_cost|default:0|floatformat:0 }}</b></div>
+            <div><small>الوحدات</small><b>{% for unit in row.item.units.all %}{{ unit.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</b></div>
+            <div><small>الوظائف</small><b>{% for job in row.item.jobs.all %}{{ job.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</b></div>
+          </div>
+
+          <div class="pl-need-chips">
+            {% for link in row.need_links %}
+            <span class="pl-need-chip-wrap">
+              <a class="pl-need-chip" href="{% url 'training:need_detail' link.need.pk %}?from={{ request.get_full_path|urlencode }}" title="{{ link.need.title }}">
+                <span>{{ link.need.code }}</span><b>×{{ link.allocated_count|default:"—" }}</b>
+              </a>
+              {% if can_edit_items and not row.stats.active_events %}
+              <form method="post" class="pl-chip-unlink" data-confirm="فصل الاحتياج {{ link.need.code }} عن هذا البند؟">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="unlink-need">
+                <input type="hidden" name="item" value="{{ row.item.pk }}">
+                <input type="hidden" name="need" value="{{ link.need.pk }}">
+                <button type="submit" class="pl-chip-x" title="فصل الاحتياج عن البند" aria-label="فصل الاحتياج عن البند">{% icon "x" %}</button>
+              </form>
+              {% endif %}
+            </span>
+            {% empty %}
+            <span class="pl-need-chip empty">{% icon "alert" %} {% if row.item.source_type == 'CentralInitiative' %}مبادرة مركزية{% elif can_edit_items %}لا احتياجات مرتبطة — أضف احتياجًا لتوثيق مصدر البند{% else %}غير مرتبط باحتياجات{% endif %}</span>
+            {% endfor %}
+          </div>
+
+          {% if show_execution or row.events %}<div class="pl-exec">
+            <span class="pl-meter"><span data-meter="{{ row.execution|unlocalize }}"></span></span>
+            <small>استكملوا {{ row.stats.completed }} / {{ row.item.target_count }} · اجتازوا {{ row.stats.passed }} · الفعلي {{ row.stats.actual|floatformat:0 }}</small>
+          </div>{% endif %}
+          {% if row.events %}
+          <div class="pl-item-events">
+            <span class="pl-item-events-lbl">الأحداث:</span>
+            {% for event in row.events %}
+            <a class="pl-event-chip" href="{% url 'training:event_detail' event.pk %}">
+              <span class="pl-event-code">{{ event.code }}</span>
+              <span class="badge">{{ event.get_status_display }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if can_edit_items and not row.stats.active_events and row.item.source_type != 'CentralInitiative' %}<div class="pl-drop-hint">أفلت احتياجًا هنا لإضافته إلى هذا البند</div>{% endif %}
+        </article>
+        {% empty %}
+        <div class="pl-drop pl-drop-empty" data-drop-new>
+          <span class="pl-drop-ico">{% icon "plus" %}</span>
+          <b>ابدأ بتكوين أول بند</b>
+          <p>اسحب احتياجًا معتمدًا من لوحة الاحتياجات، أو أضف بندًا يدويًا.</p>
+          {% if can_edit_items %}<button type="button" class="btn btn-primary" data-modal-open="plan-item" data-new-item>{% icon "plus" %} إضافة بند</button>{% endif %}
+        </div>
+        {% endfor %}
+        {% if items and can_edit_items %}
+        <div class="pl-drop pl-drop-slim" data-drop-new>
+          <span>{% icon "plus" %} أفلت احتياجًا هنا لإنشاء بند جديد</span>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <aside class="pl-pool">
+      <div class="pl-panel-head">
+        <div><h3>الاحتياجات المعتمدة</h3><p>{% if can_edit_items %}{% if pool_stats.ready %}{{ pool_stats.ready }} جاهزًا للتوزيع · {{ pool_stats.remaining }} متبقٍ{% else %}لا احتياجات جاهزة للتوزيع حاليًا{% endif %}{% else %}للعرض فقط — ربط الاحتياجات متاح أثناء تكوين الخطة (مسودة أو معادة){% endif %}</p></div>
+        <span class="badge ok">{{ pool_stats.total }}</span>
+      </div>
+      <div class="pl-toolbar">
+        <label class="pl-search">{% icon "search" %}<input type="search" data-pool-search placeholder="ابحث بالكود أو العنوان أو الوحدة..."></label>
+        <div class="pl-filters" role="group" aria-label="تصفية حسب الأولوية">
+          <button type="button" class="pl-filter on" data-priority="all">الكل</button>
+          {% for value, label in priority_choices %}<button type="button" class="pl-filter" data-priority="{{ value }}">{{ label }}</button>{% endfor %}
+        </div>
+      </div>
+      {# بطاقات الاحتياجات تُحمّل lazily من endpoint /plans/<pk>/need-pool/ #}
+      <div class="pl-pool-list" data-pool-list
+           data-pool-url="{% url 'training:plan_need_pool' plan.pk %}"
+           data-pool-editable="{{ can_edit_items|yesno:'1,0' }}">
+        {# الـ 50 الأولى تُعرض مباشرة (SSR) لتجنب FOUC، والباقي يُحمّل بـ JS #}
+        {% for card in need_pool|slice:":50" %}
+        <article class="pl-need{% if not card.remaining %} done{% endif %}"
+                 data-need-card
+                 data-need-id="{{ card.need.pk }}"
+                 data-need-code="{{ card.need.code }}"
+                 data-need-title="{{ card.need.title }}"
+                 data-need-category="{{ card.category_id|default:'' }}"
+                 data-need-program="{{ card.need.proposed_program_id|default:'' }}"
+                 data-need-missing="{{ card.missing_data|yesno:'1,0' }}"
+                 data-need-remaining="{{ card.remaining }}"
+                 data-need-cap="{{ card.cap }}"
+                 data-need-priority="{{ card.priority }}"
+                 data-need-jobs="{{ card.job_ids }}"
+                 data-search="{{ card.search_text }}"
+                 data-priority="{{ card.priority }}"
+                 {% if can_edit_items and card.remaining and not card.missing_data %}draggable="true"{% endif %}>
+          <div class="pl-need-top">
+            <span class="pl-grip" aria-hidden="true">{% icon "grip" %}</span>
+            <span class="pl-need-code">{{ card.need.code }}</span>
+            <span class="pl-prio {{ card.priority|lower }}">{{ card.priority_label }}</span>
+            {% if card.linked %}<span class="badge ok">مضاف</span>{% endif %}
+            {% if not card.remaining %}<span class="badge muted">مكتمل</span>{% endif %}
+            {% if can_edit_items %}<button type="button" class="pl-add-need" data-compose-need="{{ card.need.pk }}" title="تكوين بند من هذا الاحتياج" {% if not card.remaining or card.missing_data %}disabled{% endif %}>{% icon "plus" %}</button>{% endif %}
+          </div>
+          <b class="pl-need-title">{{ card.need.title }}</b>
+          <span class="pl-need-unit">{% icon "building" %} {{ card.need.org_unit_name }}</span>
+          <span class="pl-need-prog">{% icon "book" %} {{ card.need.proposed_program.name|default:"بدون برنامج" }} · {{ card.need.category.name|default:"بدون تصنيف" }}</span>
+          <div class="pl-need-foot">
+            <span>{{ card.allocated }} من {{ card.cap }}</span>
+            <span class="pl-meter"><span data-meter="{{ card.percent|unlocalize }}"></span></span>
+            <b>{{ card.remaining }} متبقٍ</b>
+          </div>
+        </article>
+        {% empty %}
+        <div class="pl-empty">
+          <span class="pl-drop-ico">{% icon "check" %}</span>
+          <b>لا توجد احتياجات جاهزة للتوزيع</b>
+          <p>اعتمد الاحتياجات من شاشة المراجعة وتأكد من تحديد التصنيف والبرنامج لها، ثم عد إلى هنا لتكوين بنود الخطة.</p>
+          <a class="btn btn-ghost btn-sm" href="{% url 'training:needs' %}?tab=reviewed&amp;f_status=Approved">{% icon "chevronright" %} فتح الاحتياجات</a>
+        </div>
+        {% endfor %}
+        {% if pool_stats.total > 50 %}
+        <div class="pl-pool-load-more" data-pool-load-more data-offset="50">
+          <button type="button" class="btn btn-ghost btn-sm" data-load-more-btn>
+            {% icon "plus" %} تحميل المزيد ({{ pool_stats.total|add:"-50" }} متبقٍ)
+          </button>
+        </div>
+        {% endif %}
+      </div>
+      <div class="pl-empty pl-pool-empty" data-pool-empty hidden>
+        <b>لا نتائج مطابقة</b>
+        <p>جرّب كلمة بحث أخرى أو أزل تصفية الأولوية.</p>
+      </div>
+    </aside>
+  </div>
+
+  {% if plan_versions %}
+  <section class="form-card mt-18">
+    <div class="form-card-head"><div class="titles"><h3>إصدارات الخطة</h3><p>لقطات محفوظة من الخطة عند كل إصدار — للعرض فقط</p></div></div>
+    <div class="form-card-body">
+      {% for version in plan_versions %}
+      <details class="pl-version">
+        <summary class="pl-version-head">
+          <span class="badge info">v{{ version.version_no }}</span>
+          <b>{{ version.name }}</b>
+          <span class="muted">{{ version.issue_date|date:"d/m/Y" }} · {{ version.status }}</span>
+          {% if version.change_reason %}<span class="pl-version-reason">{{ version.change_reason }}</span>{% endif %}
+          <span class="muted">بواسطة {{ version.created_by|default:"—" }}</span>
+        </summary>
+        <div class="pl-version-body">
+          {% with snap=version.snapshot %}
+          <div class="pl-version-meta">
+            <span>السنة: <b>{{ snap.year }}</b></span>
+            <span>الفترة: <b>{{ snap.start_date }} — {{ snap.end_date }}</b></span>
+            {% if snap.estimated_budget %}<span>الميزانية: <b>{{ snap.estimated_budget }}</b></span>{% endif %}
+          </div>
+          {% if snap.objectives_notes %}<p class="pl-version-notes">{{ snap.objectives_notes }}</p>{% endif %}
+          <div class="pl-version-items">
+            {% for item in snap.items %}
+            <div class="pl-version-item">
+              <div class="pl-version-item-head">
+                <b>{{ forloop.counter }}. {{ item.title }}</b>
+                <span class="muted">{{ item.program|default:"بدون برنامج" }}{% if item.source_type == 'CentralInitiative' %} · مستهدف {{ item.target_count }}{% else %} · المستهدف من توزيع الاحتياجات{% endif %}</span>
+              </div>
+              <div class="pl-version-item-meta">
+                {% if item.needs %}<span>الاحتياجات: {% for need in item.needs %}{{ need.code }}×{{ need.allocated }}{% if not forloop.last %}، {% endif %}{% endfor %}</span>{% endif %}
+                {% if item.units %}<span>الوحدات: {{ item.units|join:"، " }}</span>{% endif %}
+                {% if item.jobs %}<span>الوظائف: {{ item.jobs|join:"، " }}</span>{% endif %}
+                {% if item.period_from %}<span>الفترة: {{ item.period_from }} — {{ item.period_to }}</span>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% endwith %}
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if can_edit_items %}
+    <section class="form-card mt-18" data-modal="plan-item" data-modal-wide>
+      <div class="form-card-head"><div class="titles"><h3>تكوين بند خطة</h3></div></div>
+      <form class="form-card-body" method="post" data-add-form>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add-item">
+        {% include 'training/partials/plan_item_fields.html' %}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ البند</button></div>
+      </form>
+    </section>
+
+    <section class="form-card mt-18" data-modal="plan-item-edit" data-modal-wide>
+      <div class="form-card-head"><div class="titles"><h3>تعديل بند الخطة</h3></div></div>
+      <p class="alert alert-warning" data-event-lock-note hidden>البند مرتبط بأحداث؛ لا يمكن تغيير بياناته الأساسية أو احتياجاته.</p>
+      <form class="form-card-body" method="post" data-edit-form>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="edit-item"><input type="hidden" name="item" value="" data-edit-item-id>
+        {% include 'training/partials/plan_item_fields.html' %}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ البند</button></div>
+      </form>
+    </section>
+  {% endif %}
+
+  {% if can_return %}
+    <section class="form-card mt-18" data-modal="plan-return">
+      <div class="form-card-head"><div class="titles"><h3>إرجاع الخطة للتعديل</h3><p>يظهر سبب الإرجاع لمن أعد الخطة</p></div></div>
+      <form class="form-card-body" method="post" data-confirm="ستعود الخطة للتعديل مع حفظ إصدارها السابق، وستحتاج إلى اعتماد جديد. هل تريد المتابعة؟">{% csrf_token %}<input type="hidden" name="action" value="return">
+        <div class="field"><label>سبب الإرجاع</label><input class="input" name="reason" required></div>
+        <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إرجاع الخطة</button></div>
+      </form>
+    </section>
+  {% endif %}
+</div>
+
+<div class="pl-toast" data-plan-toast hidden></div>
+<template data-icon-template="grip">{% icon "grip" %}</template>
+<template data-icon-template="plus">{% icon "plus" %}</template>
+<template data-icon-template="building">{% icon "building" %}</template>
+<template data-icon-template="book">{% icon "book" %}</template>
+<template data-icon-template="alert">{% icon "alert" %}</template>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/plan-detail.js' %}?v={{ static_version }}" defer></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% load portal %}
+{# شريط معلومات الحدث داخل نماذج عناصره — نفس تصميم meta-strip المستخدم في شاشة الحصر #}
+<div class="meta-strip event-facts">
+  <span>{% icon "calendar" %} الحدث <b>{{ event.name }} · {{ event.code }}</b></span>
+  <span>{% icon "book" %} البرنامج <b>{{ event.program.name }}</b></span>
+  <span>{% icon "building" %} نوع التدريب <b>{{ event.get_delivery_type_display }}</b></span>
+  <span>{% icon "monitor" %} طريقة التنفيذ <b>{{ event.get_delivery_mode_display }}</b></span>
+  <span>{% icon "clock" %} الفترة <b>{{ event.start_date|date:"d/m/Y" }} — {{ event.end_date|date:"d/m/Y" }}</b></span>
+  <span>{% icon "users" %} المستهدف <b>{{ event.target_count }}</b></span>
+</div>

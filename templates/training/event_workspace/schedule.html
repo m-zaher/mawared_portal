@@ -1,0 +1,33 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% for group in groups %}
+        <section class="ana-card"><div class="ana-card-head"><div><h3>{{ group.name }}</h3><p>الجدول الزمني والجلسات</p></div>{% if item_permissions.day %}<div class="toolbar-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-modal-open="add-day" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "plus" %} إضافة يوم</button>
+        </div>{% endif %}</div>
+          {% include 'training/_event_toolbar.html' with placeholder='ابحث في الأيام والجلسات...' export_table='schedule' export_group=group.pk %}
+          <div class="dtable-wrap" data-dt-table data-dt-local data-dt-grouped><table class="dtable"><thead><tr><th>اليوم</th><th>النشاط</th><th>من</th><th>إلى</th><th>المدرب</th><th>الساعات</th><th></th></tr></thead><tbody>
+            {% for day in group.days.all %}{% for session in day.sessions.all %}<tr>
+              {% if forloop.first %}<td class="cell-title day-cell" rowspan="{{ day.sessions.count }}"><span class="day-cell-date">{{ day.date|date:"d/m/Y" }}</span>{% if day.title %}<span class="day-cell-title">{{ day.title }}</span>{% endif %}{% if item_permissions.day %}<div class="day-cell-actions">{% include 'training/_event_item_actions.html' with event=event item_type='day' item=day confirm_note='يشمل حذف اليوم جلساته.' %}</div>{% endif %}</td>{% endif %}
+              <td class="cell-title">{{ session.title }}</td><td>{{ session.start_time|time:"H:i"|default:"—" }}</td><td>{{ session.end_time|time:"H:i"|default:"—" }}</td><td>{{ session.trainer.full_name|default:"—" }}</td><td class="n">{{ session.hours }}</td><td>{% if item_permissions.session %}{% include 'training/_event_item_actions.html' with event=event item_type='session' item=session %}{% endif %}</td>
+            </tr>{% empty %}<tr>
+              <td class="cell-title day-cell"><span class="day-cell-date">{{ day.date|date:"d/m/Y" }}</span>{% if day.title %}<span class="day-cell-title">{{ day.title }}</span>{% endif %}{% if item_permissions.day %}<div class="day-cell-actions">{% include 'training/_event_item_actions.html' with event=event item_type='day' item=day confirm_note='يشمل حذف اليوم جلساته.' %}</div>{% endif %}</td>
+              <td colspan="5" class="muted">لا توجد جلسات</td><td></td>
+            </tr>{% endfor %}{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد أيام لهذه المجموعة.</td></tr>{% endfor %}
+          </tbody></table></div>
+        </section>
+      {% endfor %}
+      {% if item_permissions.day %}
+        <section class="form-card" data-modal="add-day" data-modal-wide><div class="form-card-head"><div class="titles"><h3>إضافة يوم تدريبي</h3><p>حدد اليوم وأضف جلساته</p></div></div>
+          {% include 'training/_event_facts.html' %}
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-day"><input type="hidden" name="tab" value="schedule">
+            <div class="field"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>التاريخ</label><input class="input" type="date" name="date" required></div>
+            <div class="field"><label>عنوان اليوم</label><input class="input" name="title"></div>
+            <div class="field full"><label>ملاحظات</label><input class="input" name="notes"></div>
+            {% include 'training/partials/day_sessions_editor.html' %}
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة اليوم</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

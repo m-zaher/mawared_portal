@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+{% load portal l10n %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="event-workspace">
+<div class="page-head">
+  {% include 'partials/breadcrumbs.html' %}
+  <span class="page-head-ico">{% icon "users" %}</span>
+  <div class="titles"><h3>{{ group.name }}</h3><p>{{ event.code }} · {{ event.name }} · {{ event.program.name }} · {{ group.start_date|date:"d/m/Y" }} — {{ group.end_date|date:"d/m/Y" }}</p></div>
+  <div class="page-head-actions">
+    {% if from_url %}<a class="btn btn-ghost btn-sm" href="{{ from_url }}">{% icon "chevronright" %} رجوع</a>{% endif %}
+    <span class="badge {% if group.status == 'Completed' %}ok{% elif group.status == 'InProgress' %}info{% elif group.status == 'Cancelled' %}danger{% else %}warn{% endif %}">{{ group.get_status_display }}</span>
+    <a class="btn btn-ghost btn-sm" href="{% url 'training:operations' %}">{% icon "chevronright" %} تنسيق التدريب</a>
+
+    <a class="btn btn-ghost btn-sm" href="{% url 'training:event_detail' event.pk %}?tab=operations">{% icon "eye" %} الحدث</a>
+  </div>
+</div>
+
+<div class="tabbar" role="tablist">
+  {% for key, label, count, ico in workspace_sections %}
+  <a class="{% if primary_section == key %}on{% endif %}" href="?tab={{ key }}{% if from_url %}&amp;from={{ from_url|urlencode }}{% endif %}"{% if primary_section == key %} aria-current="page"{% endif %}>
+    {% icon ico %} {{ label }}
+    {% if count %}<span class="tab-badge">{{ count }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+
+{% if primary_section == 'attendance' %}
+<nav class="review-tabs" aria-label="اليوم التدريبي">
+  <a class="review-tab {% if workspace_section == 'attendance' %}active{% endif %}" href="?tab=attendance{% if day %}&amp;day={{ day.pk }}{% endif %}">الحضور والانصراف</a>
+  <a class="review-tab {% if workspace_section == 'report' %}active{% endif %}" href="?tab=report{% if day %}&amp;day={{ day.pk }}{% endif %}">الجلسات وساعات الفريق</a>
+</nav>
+{% elif primary_section == 'results' %}
+<nav class="review-tabs" aria-label="نتائج المجموعة">
+  <a class="review-tab {% if workspace_section == 'results' %}active{% endif %}" href="?tab=results">نتائج المتدربين</a>
+  {% if group.tests_total or event.program.pass_method != 'Attendance' %}<a class="review-tab {% if workspace_section == 'tests' %}active{% endif %}" href="?tab=tests">الاختبارات والدرجات</a>{% endif %}
+  {% if group.valid_certificates_total or workspace_section == 'certificates' %}<a class="review-tab {% if workspace_section == 'certificates' %}active{% endif %}" href="?tab=certificates">الشهادات الصادرة</a>{% endif %}
+</nav>
+<p class="field-hint">طريقة الاجتياز · {{ event.program.pass_rule }}</p>
+{% endif %}
+
+{% if workspace_section == 'overview' %}
+<div class="tab-panel" data-modal-scope>
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>متابعة تنفيذ المجموعة</h3><p>ابدأ بحضور اليوم وتنفيذ الجلسات، ثم راجع النتائج والشهادات.</p></div></div>
+  <div class="workspace-quick-actions">
+    <a class="btn btn-primary" href="?tab=attendance">{% icon "usercheck" %} حضور المتدربين</a>
+    <a class="btn btn-ghost" href="?tab=report">{% icon "clipboard" %} تنفيذ اليوم</a>
+    <a class="btn btn-ghost" href="?tab=results">{% icon "scale" %} النتائج</a>
+  </div>
+</section>
+<div class="kpi-grid compact">
+  <div class="kpi">
+    <div class="k-top"><span class="k-ico">{% icon "usercheck" %}</span><div><div class="k-lbl">المؤكدون / السعة</div><div class="k-val">{{ confirmed_count }} / {{ group.capacity }}</div></div></div>
+    <div class="k-foot"><span class="pill">{{ group.days.count }} يوم مجدول</span></div>
+  </div>
+  <div class="kpi">
+    <div class="k-top"><span class="k-ico">{% icon "usercheck" %}</span><div><div class="k-lbl">متوسط الحضور</div><div class="k-val">{% if attendance_avg %}{{ attendance_avg }}%{% else %}—{% endif %}</div></div></div>
+    <div class="k-foot"><span class="pill">من الحضور المسجّل</span></div>
+  </div>
+  <div class="kpi">
+    <div class="k-top"><span class="k-ico">{% icon "scale" %}</span><div><div class="k-lbl">نتائج بانتظار المراجعة</div><div class="k-val">{{ pending_results }}</div></div></div>
+    <div class="k-foot"><span class="pill">{{ group.results.count }} نتيجة مسجلة</span></div>
+  </div>
+  <div class="kpi">
+    <div class="k-top"><span class="k-ico">{% icon "award" %}</span><div><div class="k-lbl">شهادات صادرة</div><div class="k-val">{{ issued_certs }}</div></div></div>
+    <div class="k-foot"><span class="pill">غير ملغاة</span></div>
+  </div>
+</div>
+
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>بيانات المجموعة</h3><p>موقع التنفيذ والفريق المكلف</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <tbody>
+      <tr><th>الموقع</th><td>{% if group.center %}{{ group.center.name }}{% elif group.external_entity %}{{ group.external_entity.name }}{% else %}—{% endif %}{% if group.hall %} · {{ group.hall.name }}{% endif %}</td><th>السعة</th><td class="n">{{ group.capacity }}</td></tr>
+      <tr><th>المدربون</th><td>{% for row in group.trainers.all %}{{ row.trainer.full_name|default:row.trainer_name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</td><th>المنسقون</th><td>{% for row in group.coordinators.all %}{{ row.name|default:row.coordinator.full_name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</td></tr>
+      <tr><th>الأيام المجدولة</th><td class="n">{{ group.days.count }}</td><th>المرشحون المؤكدون</th><td class="n">{{ confirmed_count }}</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>الجاهزية والتشغيل</h3><p>حالة تجهيز المجموعة قبل التنفيذ</p></div>
+    {% if can_operate or can_manage_events %}<div class="toolbar-actions">
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-open="ws-readiness">{% icon "check" %} تحديث الجاهزية</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-open="ws-issue">{% icon "alert" %} تسجيل مشكلة</button>
+      <button type="button" class="btn btn-primary btn-sm" data-modal-open="ws-completion">{% icon "file" %} تقرير إتمام</button>
+    </div>{% endif %}
+  </div>
+  <div class="panel-body">
+    {% if readiness %}
+      <p><span class="badge {% if readiness.hall_ready %}ok{% else %}danger{% endif %}">القاعة</span>
+         <span class="badge {% if readiness.equipment_ready %}ok{% else %}danger{% endif %}">التجهيزات</span>
+         <span class="badge {% if readiness.trainer_ready %}ok{% else %}danger{% endif %}">المدربون</span></p>
+      {% if readiness.notes %}<p class="muted">{{ readiness.notes }}</p>{% endif %}
+      {% if readiness.confirmed_at %}<p class="muted cell-note">آخر تأكيد: {{ readiness.confirmed_by }} · {{ readiness.confirmed_at|date:"d/m/Y H:i" }}</p>{% endif %}
+    {% else %}<p class="muted">لم تُسجَّل جاهزية بعد.</p>{% endif %}
+    <p>مشكلات مفتوحة: <b class="{% if open_issues %}danger{% endif %}">{{ open_issues }}</b>{% if open_issues %} — <a href="{% url 'training:event_detail' event.pk %}?tab=operations&amp;section=issues">متابعة حلها من شاشة الحدث</a>{% endif %}</p>
+    {% if issues %}<details><summary>آخر المشكلات والردود</summary>
+    {% for issue in issues %}<p><b>{{ issue.get_status_display }}</b> · {{ issue.description }}{% if issue.resolution %} — {{ issue.resolution }}{% endif %}</p>{% endfor %}</details>{% endif %}
+    {% if completion and can_operate %}<form method="post" data-confirm="سحب تقرير الإتمام لحين إعادة إعداده؟">{% csrf_token %}<input type="hidden" name="action" value="withdraw-completion"><button class="btn btn-ghost btn-sm" type="submit">سحب تقرير الإتمام</button></form>{% endif %}
+    {% if completion_stale %}<p class="hint-warning">تغيّرت بيانات التنفيذ بعد إعداد التقرير. راجع الأرقام وحدّث تقرير الإتمام.</p>{% endif %}
+    {% if completion %}<p class="muted cell-note">تقرير الإتمام: {{ completion.trainees_count }} متدرب · {{ completion.actual_hours }} ساعة · حضور {{ completion.attendance_percent }}%</p>{% endif %}
+  </div>
+</section>
+
+{% if can_operate or can_manage_events %}
+<section class="form-card" data-modal="ws-readiness">
+  <div class="form-card-head"><div class="titles"><h3>تحديث جاهزية {{ group.name }}</h3><p>يُحفظ التأكيد على المجموعة مباشرة</p></div></div>
+  <form class="form-card-body form-grid" method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save-readiness"><input type="hidden" name="group" value="{{ group.pk }}"><input type="hidden" name="tab" value="overview">
+    <div class="field full"><label class="chk"><input type="checkbox" name="hall_ready"{% if readiness.hall_ready %} checked{% endif %}> القاعة جاهزة</label></div>
+    <div class="field full"><label class="chk"><input type="checkbox" name="equipment_ready"{% if readiness.equipment_ready %} checked{% endif %}> التجهيزات جاهزة</label></div>
+    <div class="field full"><label class="chk"><input type="checkbox" name="trainer_ready"{% if readiness.trainer_ready %} checked{% endif %}> المدربون جاهزون</label></div>
+    <div class="field full"><label>ملاحظات</label><input class="input" name="notes" maxlength="500" value="{{ readiness.notes|default:'' }}"></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الجاهزية</button></div>
+  </form>
+</section>
+<section class="form-card" data-modal="ws-issue">
+  <div class="form-card-head"><div class="titles"><h3>تسجيل مشكلة تشغيلية</h3><p>تُسجل على {{ group.name }} وتظهر في متابعتها بشاشة الحدث</p></div></div>
+  <form class="form-card-body form-grid" method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="add-issue"><input type="hidden" name="group" value="{{ group.pk }}"><input type="hidden" name="tab" value="overview">
+    <div class="field"><label>التصنيف</label><select class="select" name="category">{% for value, label in issue_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="field full"><label>الوصف</label><textarea class="input textarea" name="description" required maxlength="2000"></textarea></div>
+    <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "alert" %} تسجيل المشكلة</button></div>
+  </form>
+</section>
+<section class="form-card" data-modal="ws-completion">
+  <div class="form-card-head"><div class="titles"><h3>إنشاء تقرير إتمام</h3><p>يُعاد الحساب من بيانات الحضور والنتائج عند الإنشاء</p></div></div>
+  <form class="form-card-body form-grid" method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="submit-completion"><input type="hidden" name="group" value="{{ group.pk }}"><input type="hidden" name="tab" value="overview">
+    <div class="field full"><label>ملاحظات</label><input class="input" name="notes"></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} إنشاء التقرير</button></div>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+{% if workspace_section == 'attendance' %}
+{% include 'training/partials/group_attendance.html' %}
+{% endif %}
+
+{% if workspace_section == 'report' %}
+<div class="tab-panel" data-modal-scope>
+{% if not days %}
+  <div class="alert alert-info">{% icon "alert" %}<span>لا توجد أيام تدريبية مسجلة لهذه المجموعة بعد.</span></div>
+{% else %}
+<div class="dtoolbar">
+  <form method="get"><input type="hidden" name="tab" value="report">
+    <label class="inline-field" for="ws-report-day"><span>اليوم</span>
+      <select class="select" id="ws-report-day" name="day" data-auto-submit>
+        {% for item in days %}<option value="{{ item.pk }}" {% if day.pk == item.pk %}selected{% endif %}>{{ item.date|date:"l d/m/Y" }}{% if item.title %} — {{ item.title }}{% endif %} — {{ item.sheet_label }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="btn btn-ghost btn-sm" type="submit">عرض</button></noscript>
+  </form>
+  <span class="grow"></span>
+</div>
+
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>جلسات اليوم وحالة التنفيذ</h3><p>سجّل تنفيذ كل جلسة — يُعاد احتساب ساعات المدربين والمنسقين تلقائيًا</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الوقت</th><th>الجلسة</th><th>المدرب</th><th>التنفيذ</th><th>الفعلي</th><th>حالة</th><th></th></tr></thead>
+    <tbody>{% for session in sessions %}<tr>
+      <td class="n">{{ session.start_time|time:"H:i" }} — {{ session.end_time|time:"H:i" }}</td>
+      <td class="cell-title">{{ session.title|default:session.get_activity_type_display }}<div class="muted cell-note">{{ session.day.title|default:"" }}</div></td>
+      <td>{{ session.trainer.full_name|default:"—" }}</td>
+      <td class="n">{{ session.actual_hours }} س</td>
+      <td class="muted cell-note">{% if session.actual_start_time %}{{ session.actual_start_time|time:"H:i" }} — {{ session.actual_end_time|time:"H:i" }}{% else %}—{% endif %}</td>
+      <td><span class="badge {% if session.execution_status == 'Executed' %}ok{% elif session.execution_status == 'NotExecuted' %}danger{% elif session.execution_status == 'Rescheduled' %}warn{% else %}muted{% endif %}">{{ session.get_execution_status_display }}</span>{% if session.rescheduled_date %}<span class="cell-sub">موعد جديد</span>{% endif %}{% if session.unexecuted_reason %}<div class="muted cell-note">{{ session.unexecuted_reason }}</div>{% endif %}</td>
+      <td>{% if can_operate %}<button type="button" class="icon-btn sm" data-modal-open="session-{{ session.pk }}" title="تحديث التنفيذ" aria-label="تحديث التنفيذ">{% icon "edit" %}</button>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد جلسات مجدولة لهذا اليوم.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% for session in sessions %}{% if can_operate %}
+<section class="form-card" data-modal="session-{{ session.pk }}">
+  <div class="form-card-head"><div class="titles"><h3>تنفيذ الجلسة — {{ session.title|default:session.get_activity_type_display }}</h3><p>{{ session.day.date|date:"d/m/Y" }} · {{ session.start_time|time:"H:i" }} — {{ session.end_time|time:"H:i" }}</p></div></div>
+  <form class="form-card-body form-grid" method="post" action="{% url 'training:day_execution' group.pk %}">{% csrf_token %}
+    <input type="hidden" name="action" value="session"><input type="hidden" name="day" value="{{ day.pk }}"><input type="hidden" name="session" value="{{ session.pk }}">
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="field"><label>حالة التنفيذ</label>
+      <select class="select" id="session-{{ session.pk }}-status" name="execution_status">
+        {% for value, label in session.EXECUTION_CHOICES %}<option value="{{ value }}"{% if session.execution_status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>وقت البدء الفعلي</label><input class="input" type="time" name="actual_start_time" value="{{ session.actual_start_time|time:'H:i' }}" data-depends-on="session-{{ session.pk }}-status" data-depends-value="Executed"></div>
+    <div class="field"><label>وقت الانتهاء الفعلي</label><input class="input" type="time" name="actual_end_time" value="{{ session.actual_end_time|time:'H:i' }}" data-depends-on="session-{{ session.pk }}-status" data-depends-value="Executed"></div>
+    <div class="field"><label>تاريخ إعادة الجدولة</label><input class="input" type="date" name="rescheduled_date" value="{{ session.rescheduled_date|date:'Y-m-d' }}" data-depends-on="session-{{ session.pk }}-status" data-depends-value="Rescheduled"></div>
+    <div class="field full"><label>سبب عدم التنفيذ / إعادة الجدولة</label><input class="input" name="unexecuted_reason" maxlength="400" value="{{ session.unexecuted_reason }}" placeholder="إلزامي عند «لم تُنفذ» أو «أُعيد جدولتها»" data-depends-on="session-{{ session.pk }}-status" data-depends-value="NotExecuted|Rescheduled"></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ حالة التنفيذ</button></div>
+  </form>
+</section>
+{% endif %}{% endfor %}
+
+<div class="grid-2 mt-18">
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>ساعات مدربي اليوم</h3><p>محسوبة من الجلسات المنفذة أو المجدولة</p></div></div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>المدرب</th><th>الدور</th><th class="n">ساعات اليوم</th></tr></thead>
+      <tbody>{% for row in day_trainers %}<tr><td class="cell-title">{{ row.row.trainer.full_name|default:row.row.trainer_name }}</td><td>{{ row.row.get_assignment_type_display }}</td><td class="n">{{ row.hours }}</td></tr>{% empty %}<tr><td colspan="3" class="muted ta-center">لا يوجد مدربون.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>ساعات منسقي اليوم</h3><p>حسب فترة تكليف كل منسق</p></div></div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>المنسق</th><th>الدور</th><th class="n">ساعات اليوم</th></tr></thead>
+      <tbody>{% for row in day_coordinators %}<tr><td class="cell-title">{{ row.row.name|default:row.row.coordinator.full_name }}</td><td>{{ row.row.get_role_display }}</td><td class="n">{{ row.hours }}</td></tr>{% empty %}<tr><td colspan="3" class="muted ta-center">لا يوجد منسقون.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>ملخص الحضور</h3><p>من كشف حضور اليوم{% if not sheet %} — لم يُسجل كشف بعد{% endif %}</p></div></div>
+  {% if sheet %}
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الحالة</th><th class="n">العدد</th><th class="n">النسبة</th></tr></thead>
+    <tbody>
+      <tr><td>حاضر</td><td class="n">{{ att_summary.Present|default:0 }}</td><td class="n">{% widthratio att_summary.Present|default:0 att_summary.total|default:1 100 %}%</td></tr>
+      <tr><td>غائب</td><td class="n">{{ att_summary.Absent|default:0 }}</td><td class="n">—</td></tr>
+      <tr><td>جزئي</td><td class="n">{{ att_summary.Partial|default:0 }}</td><td class="n">—</td></tr>
+      <tr><td>معتذر</td><td class="n">{{ att_summary.Apology|default:0 }}</td><td class="n">—</td></tr>
+      <tr><td><b>الإجمالي</b></td><td class="n"><b>{{ att_summary.total|default:0 }}</b></td><td class="n">100%</td></tr>
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+{% if workspace_section == 'tests' %}
+<div class="tab-panel">
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>اختبارات المجموعة</h3><p>إدخال الدرجات واحتسابها فقط. إضافة الاختبارات وتعديلها وحذفها وتحديد آلية الاجتياز تُدار من صفحة الحدث.</p></div></div>
+  {% include 'training/_event_toolbar.html' with tab=workspace_section placeholder='ابحث بالاختبار...' export_table='tests' %}
+  <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+    <thead><tr><th>الاختبار</th><th>النوع</th><th>التاريخ</th><th class="n">العظمى</th><th class="n">النجاح</th><th class="n">الوزن</th><th></th></tr></thead>
+    <tbody>{% for test in tests %}<tr>
+      <td class="cell-title">{{ test.name }}{% if not test.counts_for_result %}<span class="badge muted">لا يُحتسب</span>{% endif %}</td>
+      <td>{{ test.get_test_type_display }}</td>
+      <td>{{ test.test_date|date:"d/m/Y"|default:"—" }}</td>
+      <td class="n">{{ test.max_score }}</td>
+      <td class="n">{{ test.pass_score }}</td>
+      <td class="n">{{ test.weight }}</td>
+      <td class="cell-actions"><div class="row-actions">
+        <a class="btn btn-ghost btn-sm" href="?tab=tests&amp;test={{ test.pk }}">الدرجات</a>
+      </div></td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted ta-center">لا توجد اختبارات مرتبطة بهذه المجموعة — تُضاف من صفحة الحدث.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% include 'training/partials/score_entry.html' %}
+</div>
+{% endif %}
+
+{% if workspace_section == 'results' %}
+<div class="tab-panel">
+{% if missing_results %}
+<section class="alert alert-warning" role="status">
+  {% icon "alert" %}<span>يوجد {{ missing_results }} مرشح مؤكد بلا نتيجة — غالبًا أُكّد ترشيحه بعد آخر احتساب. أعد الاحتساب لتضمينهم.</span>
+</section>
+{% endif %}
+{% if can_calculate %}
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>احتساب النتائج</h3><p>تُحدّث النتائج تلقائيًا عند الحفظ. أعد الاحتساب بعد تعديل الإعدادات أو الترشيحات.</p></div>
+    <div class="toolbar-actions">
+      <form method="post" action="{% url 'training:group_workspace' group.pk %}" class="inline-form">{% csrf_token %}
+        <input type="hidden" name="action" value="calculate-results"><input type="hidden" name="tab" value="results">
+        <button class="btn btn-gold btn-sm" type="submit">{% icon "refresh" %} احتساب نتائج المجموعة</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endif %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>نتائج المتدربين</h3><p>{{ results.paginator.count }} نتيجة مسجلة للمجموعة</p></div></div>
+  {% include 'training/_event_toolbar.html' with tab=workspace_section placeholder='ابحث بالموظف أو رقم الملف...' export_table='results' employee_page=results %}
+  <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+    <thead><tr><th>الموظف</th><th>رقم الملف</th><th class="n">الحضور</th><th class="n">الدرجة</th><th>النتيجة</th><th>الاعتماد</th></tr></thead>
+    <tbody>{% for row in results %}<tr>
+      <td class="cell-title">{{ row.employee_name }}{% if row.certificate and not row.certificate.revoked and can_print_certificates %} <a class="cell-sub" href="{% url 'training:certificate_pdf' row.certificate.pk %}" target="_blank" rel="noopener">طباعة الشهادة</a>{% endif %}</td>
+      <td>{{ row.employee_file_number }}</td>
+      <td class="n">{{ row.attendance_percent }}%</td>
+      <td class="n">{% if event.program.pass_method == 'Attendance' %}—{% else %}{{ row.final_score }}{% endif %}</td>
+      <td><span class="badge {% if row.status == 'Passed' %}ok{% elif row.status == 'Failed' %}danger{% else %}warn{% endif %}">{{ row.status_label }}</span>{% if row.fail_reason %}<div class="muted cell-note">{{ row.fail_reason }}</div>{% endif %}</td>
+      <td>{% if row.approved %}<span class="badge ok">معتمد</span>{% else %}<span class="badge muted">قيد المراجعة</span>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد نتائج بعد. استكمل متطلبات الاجتياز الموضحة أعلى الصفحة.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</div>
+{% endif %}
+
+{% if workspace_section == 'evaluations' %}
+<div class="tab-panel">
+{% if eval_links %}
+  {% for link in eval_links %}
+  <section class="ana-card{% if not forloop.first %} mt-18{% endif %}">
+    <div class="ana-card-head">
+      <div><h3>{{ link.template.name }}</h3><p>{{ event.code }} · {{ link.template.get_status_display }} · استمارات هذه المجموعة: مطبوعة {{ link.form_counts.Printed|default:0 }} · مدخلة {{ link.form_counts.Used|default:0 }}</p></div>
+      <div class="toolbar-actions">
+        <a class="btn btn-ghost btn-sm" href="{% url 'training:evaluation_paper_print' %}?link={{ link.pk }}&amp;group={{ group.pk }}">{% icon "print" %} طباعة الاستمارات</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'training:evaluation_paper' %}?link={{ link.pk }}&amp;group={{ group.pk }}">{% icon "edit" %} إدخال الردود</a>
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+{% else %}
+  <section class="ana-card"><div class="empty"><b>لا توجد استبيانات ورقية</b><p>اربط استبيانًا ورقيًا بهذا الحدث من شاشة إدارة التقييمات لتظهر هنا أدوات الطباعة والإدخال.</p></div></section>
+{% endif %}
+</div>
+{% endif %}
+
+{% if workspace_section == 'certificates' %}
+<div class="tab-panel">
+<section class="ana-card">
+  <div class="ana-card-head"><div><h3>الشهادات الصادرة</h3><p>{{ certificates.paginator.count }} شهادة</p></div></div>
+  {% include 'training/_event_toolbar.html' with tab=workspace_section placeholder='ابحث بالموظف أو رقم الشهادة...' export_table='certificates' employee_page=certificates %}
+  <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+    <thead><tr><th>رقم الشهادة</th><th>الموظف</th><th>النوع</th><th>الإصدار</th><th></th></tr></thead>
+    <tbody>{% for certificate in certificates %}<tr>
+      <td class="cell-title">{{ certificate.code }}{% if certificate.revoked %}<span class="badge danger">ملغاة</span>{% endif %}</td>
+      <td>{{ certificate.employee_name }}<span class="cell-sub">{{ certificate.employee_file_number }}</span></td>
+      <td>{{ certificate.get_type_display }}</td>
+      <td class="n">{{ certificate.issued_at|date:"d/m/Y" }}</td>
+      <td class="cell-actions"><div class="row-actions">
+        {% if not certificate.revoked %}{% if can_print_certificates or certificate.employee_file_number == request.user.employee_file_number %}<a class="btn btn-ghost btn-sm" href="{% url 'training:certificate_pdf' certificate.pk %}" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>{% endif %}{% endif %}
+      </div></td>
+    </tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد شهادات صادرة بعد.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</div>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.csp_nonce }}">
+document.addEventListener('click', function (event) {
+  const trigger = event.target.closest('[data-attendance-fill]');
+  if (!trigger) return;
+  trigger.closest('form').querySelectorAll('select[name$="_status"]').forEach(function (field) {
+    if (!field.value) { field.value = trigger.dataset.attendanceFill; field.dispatchEvent(new Event('change', {bubbles:true})); }
+  });
+});
+</script>
+{% endblock %}

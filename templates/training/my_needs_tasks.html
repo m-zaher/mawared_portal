@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "clipboard" %}</span>
+  <div class="titles"><h3>مهام حصر الاحتياجات</h3><p>عمليات الحصر المفتوحة المكلف بها وحدتك</p></div>
+  <a class="btn btn-ghost" href="{% url 'training:needs_surveys' %}">{% icon "list" %} عمليات الحصر</a>
+</div>
+
+{% if units %}
+<div class="kpi-grid dash-kpis mt-18">
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "clipboard" %}</span><div><div class="k-lbl">عمليات مكلف بها</div><div class="k-val">{{ units|length }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "check" %}</span><div><div class="k-lbl">مكتملة التسجيل</div><div class="k-val">{{ units_complete_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "clock" %}</span><div><div class="k-lbl">تحتاج استكمالًا</div><div class="k-val">{{ units_pending_count }}</div></div></div></div>
+</div>
+{% endif %}
+
+<div class="dtable-wrap mt-18"><table class="dtable">
+  <thead>
+    <tr>
+      <th>العملية</th>
+      <th>الوحدة</th>
+      <th>السنة</th>
+      <th>الفترة</th>
+      <th>التقدم</th>
+      <th>الحالة</th>
+      <th>ملاحظة المراجعة</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for unit in units %}
+    <tr>
+      <td class="cell-title">
+        <a href="{% url 'training:survey_detail' unit.cycle.pk %}?unit={{ unit.pk }}">{{ unit.cycle.name }}</a>
+      </td>
+      <td>{{ unit.org_unit_name }}</td>
+      <td class="n">{{ unit.cycle.target_year }}</td>
+      <td>{{ unit.cycle.start_date|date:"d/m/Y" }} — {{ unit.cycle.end_date|date:"d/m/Y" }}</td>
+      <td>
+        {# شريط التقدم — needs_count وblocked_needs_count مُضافان في الـ view #}
+        {% if unit.no_needs %}
+          <span class="badge ok">لا توجد احتياجات</span>
+        {% elif unit.needs_count %}
+          <div class="task-progress">
+            <div class="task-progress-bar">
+              <span data-progress="{% if unit.needs_count %}{% widthratio unit.ready_needs_count unit.needs_count 100 %}{% else %}0{% endif %}%"></span>
+            </div>
+            <small>{{ unit.ready_needs_count }}/{{ unit.needs_count }}
+              {% if unit.blocked_needs_count %}
+                · <span class="txt-warn">{{ unit.blocked_needs_count }} تحتاج استكمال</span>
+              {% endif %}
+            </small>
+          </div>
+        {% else %}
+          <span class="badge muted">لم يبدأ التسجيل</span>
+        {% endif %}
+      </td>
+      <td>
+        <span class="badge {% if unit.no_needs %}ok{% elif unit.request.status == 'Approved' %}ok{% elif unit.request.status == 'Submitted' %}info{% elif unit.request.status == 'Returned' %}warn{% elif unit.needs_count and not unit.blocked_needs_count %}ok{% elif unit.needs_count %}warn{% else %}muted{% endif %}">
+          {% if unit.no_needs %}لا توجد احتياجات
+          {% elif unit.request.status == 'Approved' %}معتمد
+          {% elif unit.request.status == 'Submitted' %}بانتظار الاعتماد
+          {% elif unit.request.status == 'Returned' %}معاد للاستكمال
+          {% elif unit.needs_count and not unit.blocked_needs_count %}مكتمل
+          {% elif unit.needs_count %}يحتاج استكمالًا
+          {% else %}لم يبدأ{% endif %}
+        </span>
+      </td>
+      <td>{{ unit.request.review_note|default:"—" }}</td>
+      <td>
+        <details class="actions-menu" name="my-needs-task-actions">
+          <summary class="btn btn-ghost btn-sm">{% icon "menu" %} الإجراءات</summary>
+          <div class="actions-menu-list">
+            <a class="actions-menu-item" href="{% url 'training:survey_detail' unit.cycle.pk %}?unit={{ unit.pk }}">{% icon "clipboard" %} عرض الطلب</a>
+            {% if unit.can_add_need %}
+              <button type="button" class="actions-menu-item" data-form-modal
+                      data-modal-title="تسجيل احتياج — {{ unit.org_unit_name }}"
+                      data-url="{% url 'training:need_create' %}?unit={{ unit.pk }}">
+                {% icon "plus" %} تسجيل احتياج
+              </button>
+            {% endif %}
+            {% if unit.can_no_needs %}
+              <form method="post" action="{% url 'training:survey_detail' unit.cycle.pk %}"
+                    data-confirm="سيتم تسجيل عدم وجود احتياجات للوحدة. متابعة؟">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="no-needs">
+                <input type="hidden" name="unit" value="{{ unit.pk }}">
+                <button class="actions-menu-item" type="submit">{% icon "check" %} لا توجد احتياجات</button>
+              </form>
+            {% endif %}
+            {% if unit.can_reopen %}
+              <form method="post" action="{% url 'training:survey_detail' unit.cycle.pk %}"
+                    data-confirm="سيتم فتح الوحدة لتسجيل احتياجات. متابعة؟">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reopen-unit">
+                <input type="hidden" name="unit" value="{{ unit.pk }}">
+                <button class="actions-menu-item" type="submit">{% icon "refresh" %} إعادة فتح الوحدة</button>
+              </form>
+            {% endif %}
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% empty %}
+    <tr>
+      <td colspan="8">
+        <div class="empty">
+          <div class="e-ico">{% icon "clipboard" %}</div>
+          <b>لا توجد مهام حصر مكلف بها</b>
+          <p>ستظهر هنا عمليات الحصر التي تضم وحدتك عند بدء دورة حصر جديدة.</p>
+          <a class="btn btn-ghost btn-sm" href="{% url 'training:needs_surveys' %}">{% icon "list" %} عمليات الحصر</a>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+
+{% if my_needs %}
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>أحدث احتياجاتي</h3><p>آخر ما سجلته وحدتك</p></div>
+    <a class="link-btn" href="{% url 'training:needs_surveys' %}">عمليات الحصر {% icon "chevronleft" %}</a>
+  </div>
+  <div class="n-list">
+    {% for need in my_needs %}
+    <a class="mini" href="{% url 'training:need_detail' need.pk %}?from={{ request.get_full_path|urlencode }}">
+      <span class="m-ico">{% icon "list" %}</span>
+      <span class="m-body">
+        <b>{{ need.title }}</b>
+        <span>{{ need.code }} · {{ need.get_status_display }} · {{ need.target_count }} متدرب</span>
+      </span>
+      <span class="badge {% if need.status == 'Approved' %}ok{% elif need.status == 'NeedReturned' %}warn{% else %}muted{% endif %}">
+        {{ need.get_status_display }}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

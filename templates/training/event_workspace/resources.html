@@ -1,0 +1,61 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% for group in groups %}
+        <section class="ana-card">
+          <div class="ana-card-head">
+            <div><h3>{{ group.name }}</h3><p>{{ group.equipment.count }} تجهيز · {{ group.materials.count }} مادة علمية</p></div>
+            {% if item_permissions.equipment or item_permissions.material %}<div class="toolbar-actions">
+              {% if item_permissions.equipment %}<button type="button" class="btn btn-ghost btn-sm" data-modal-open="add-equipment" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "plus" %} إضافة تجهيز</button>{% endif %}
+              {% if item_permissions.material %}<button type="button" class="btn btn-primary btn-sm" data-modal-open="add-material" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "plus" %} إضافة مادة</button>{% endif %}
+              {% if item_permissions.material %}<button type="button" class="btn btn-ghost btn-sm" data-modal-open="materials-from-program" data-modal-preset='{"group":"{{ group.pk }}"}'>{% icon "download" %} جلب مواد البرنامج</button>{% endif %}
+            </div>{% endif %}
+          </div>
+          <div class="panel-body detail-grid">
+            <section class="detail-block"><h4>التجهيزات</h4><div class="detail-cols">{% for item in group.equipment.all %}<div class="detail-item"><span>{{ item.equipment_type.name }}</span><div class="row-actions"><b>{{ item.required_qty }} / {{ item.available_qty }}{% if item.shortage_qty %} · عجز {{ item.shortage_qty }}{% endif %}</b>{% if item.supply_source == 'OtherCenter' and item.supply_center %}<span class="cell-sub">{{ item.supply_center.name }}</span>{% endif %}{% if item_permissions.equipment %}{% include 'training/_event_item_actions.html' with event=event item_type='equipment' item=item %}{% endif %}</div></div>{% empty %}<span class="meta">لا توجد تجهيزات.</span>{% endfor %}</div></section>
+            <section class="detail-block"><h4>المواد العلمية</h4><div class="detail-cols">{% for item in group.materials.all %}<div class="detail-item"><span>{{ item.material.name }}</span><div class="row-actions"><b>{{ item.material_version.version_no|default:"—" }}</b>{% if item_permissions.material %}{% include 'training/_event_item_actions.html' with event=event item_type='material' item=item %}{% endif %}</div></div>{% empty %}<span class="meta">لا توجد مواد.</span>{% endfor %}</div></section>
+          </div>
+        </section>
+      {% endfor %}
+      {% if item_permissions.equipment %}
+        <section class="form-card" data-modal="add-equipment"><div class="form-card-head"><div class="titles"><h3>إضافة تجهيز</h3></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-equipment"><input type="hidden" name="tab" value="resources">
+            <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>نوع التجهيز</label><select class="select" name="equipment_type">{% for item in equipment_types %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>الكمية المطلوبة</label><input class="input" type="number" name="required_qty" min="1" value="1"></div>
+            <div class="field"><label>مصدر التوفير</label><select class="select" name="supply_source" id="eq-supply-source"><option value="Center">المركز</option><option value="OtherCenter">مركز آخر</option><option value="External">خارجي</option></select></div>
+            <div class="field" data-depends-on="eq-supply-source" data-depends-value="OtherCenter"><label>مركز التوفير</label><select class="select" name="supply_center"><option value="">— اختر المركز —</option>{% for center in supply_centers %}<option value="{{ center.pk }}">{{ center.name }}</option>{% endfor %}</select></div>
+            <div class="field full"><div class="field-hint">تُحسب الكمية المتاحة تلقائيًا من مخزون المركز (التجهيزات المشتركة + الخاصة بقاعة المجموعة بحالة «متاح»)، ويُعرض العجز فورًا في القائمة.</div></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة</button></div>
+          </form>
+        </section>
+      {% endif %}
+      {% if item_permissions.material %}
+        <section class="form-card" data-modal="add-material"><div class="form-card-head"><div class="titles"><h3>إضافة مادة علمية</h3></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-material"><input type="hidden" name="tab" value="resources">
+            <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>المادة</label>
+              <select class="select" name="material" id="add-material-material" required>
+                {% for item in program_materials %}<option value="{{ item.pk }}"{% if forloop.first %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                {% if other_materials %}<option disabled>— مواد أخرى (عند الحاجة فقط) —</option>{% endif %}
+                {% for item in other_materials %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
+              </select>
+              <div class="field-hint">تُحدَّد تلقائيًا من مواد البرنامج — غيّرها فقط عند الحاجة لمادة خارج البرنامج.</div>
+            </div>
+            <div class="field"><label>الإصدار</label>
+              <select class="select" name="material_version" data-filter-source="add-material-material" data-filter-attr="material" data-auto-first>
+                {% for item in material_versions %}<option value="{{ item.pk }}" data-material="{{ item.material_id }}">{{ item.version_no }} — {{ item.issue_date|date:"Y/m/d" }}</option>{% endfor %}
+              </select>
+              <div class="field-hint">يُشتق تلقائيًا من أحدث إصدار معتمد للمادة المختارة.</div>
+            </div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة</button></div>
+          </form>
+        </section>
+        <section class="form-card" data-modal="materials-from-program"><div class="form-card-head"><div class="titles"><h3>جلب مواد البرنامج</h3><p>نسخ كل مواد البرنامج العلمية إلى المجموعة المحددة</p></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="materials-from-program">
+            <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "download" %} جلب المواد</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

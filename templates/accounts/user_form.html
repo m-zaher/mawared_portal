@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "user" %}</span>
+  <div class="titles">
+    <h3>{{ page_title }}</h3>
+    <p>{{ page_subtitle }}</p>
+  </div>
+</div>
+
+<form method="post" class="card card-pad">
+  {% include 'accounts/partials/user_form_body.html' %}
+
+  <div class="form-actions">
+    <a class="btn btn-ghost grow" href="{% url 'accounts:users' %}">إلغاء</a>
+    <button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button>
+  </div>
+</form>
+{% endblock %}

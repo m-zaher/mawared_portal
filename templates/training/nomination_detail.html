@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "usercheck" %}</span>
+  <div class="titles"><h3>ترشيحات {{ row.org_unit_name }}</h3><p>{{ row.event.code }} · {{ row.event.name }} · الحصة {{ row.requested_count }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} {{ back_label|default:"العودة إلى طلبات الترشيح" }}</a>
+</div>
+
+{% if row.status == 'Cancelled' %}
+  <div class="alert alert-warning mt-18">تم سحب طلب الترشيح{% if row.close_reason %} — {{ row.close_reason }}{% endif %}</div>
+{% elif row.status == 'Completed' %}
+  <div class="alert alert-info mt-18">اكتمل هذا الطلب وأُغلق.{% if can_reopen_now %} يمكنك إعادة فتحه لإضافة ترشيحات جديدة.{% endif %}</div>
+{% elif row.status == 'Closed' %}
+  <div class="alert alert-warning mt-18">أُغلق هذا الطلب تلقائيًا لانتهاء موعد الترشيح.</div>
+{% endif %}
+
+{% if delegation %}
+  <div class="alert alert-info mt-18">
+    أنت مفوّض على هذا الطلب — الحصة {{ delegation.quota }} والمتبقي {{ delegation_remaining }}.
+    {% if not delegation_remaining %}<strong>اكتملت الحصة المفوضة إليك.</strong>{% endif %}
+  </div>
+{% endif %}
+
+{% if can_complete or can_reopen or can_remind %}
+  <div class="toolbar mt-18">
+    {% if can_remind %}
+      <form method="post" data-confirm="هل تريد إرسال تذكير لمدير الوحدة والمفوّضين؟">{% csrf_token %}<input type="hidden" name="action" value="remind"><button class="btn btn-gold" type="submit">{% icon "bell" %} تذكير بالحصة المتبقية</button></form>
+    {% endif %}
+    {% if can_complete %}
+      <form method="post" data-confirm="هل تريد إنهاء طلب الترشيح؟">{% csrf_token %}<input type="hidden" name="action" value="complete"><button class="btn btn-ghost" type="submit">{% icon "check" %} إنهاء الطلب</button></form>
+    {% endif %}
+    {% if can_reopen %}
+      <form method="post" {% if can_reopen_now %}data-confirm="هل تريد إعادة فتح طلب الترشيح؟"{% endif %}>{% csrf_token %}<input type="hidden" name="action" value="reopen"><button class="btn btn-ghost" type="submit"{% if not can_reopen_now %} disabled title="لا يمكن إعادة الفتح في حالة الحدث الحالية"{% endif %}>{% icon "refresh" %} إعادة فتح</button></form>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="kpi-grid dash-kpis">
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "users" %}</span><div><div class="k-lbl">الحصة</div><div class="k-val">{{ row.requested_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "check" %}</span><div><div class="k-lbl">مؤكد</div><div class="k-val">{{ row.confirmed_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "user" %}</span><div><div class="k-lbl">مفوّض</div><div class="k-val">{{ row.delegated_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "clock" %}</span><div><div class="k-lbl">متبقي</div><div class="k-val">{{ row.remaining_count }}</div></div></div></div>
+  <div class="kpi"><div class="k-top"><span class="k-ico">{% icon "calendar" %}</span><div><div class="k-lbl">آخر موعد</div><div class="k-val">{{ row.deadline|date:"d/m"|default:"—" }}</div></div></div></div>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head"><div><h3>المرشحون</h3><p>الترشيحات المسجلة على هذه الوحدة</p></div></div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead><tr><th>الموظف</th><th>الوظيفة</th><th>المجموعة</th><th>الحالة</th><th>رشحه</th><th>إجراءات</th></tr></thead>
+    <tbody>{% for item in nominations %}<tr>
+      <td class="cell-title">{{ item.employee_name }}<span class="cell-sub">{{ item.employee_file_number }}</span></td>
+      <td>{{ item.job_title|default:"—" }}</td>
+      <td>{{ item.group.name }}</td>
+      <td><span class="badge {% if item.status == 'Confirmed' %}ok{% elif item.status == 'Apology' %}warn{% elif item.status == 'Cancelled' %}danger{% else %}muted{% endif %}">{{ item.get_status_display }}</span></td>
+      <td>{{ item.nominated_by|default:"—" }}</td>
+      <td class="cell-actions">
+        {% if can_manage and item.status == 'Pending' %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">تأكيد</button></form>
+        {% endif %}
+        {% if can_manage and item.status == 'Waitlist' %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="promote"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">تثبيت</button></form>
+        {% endif %}
+        {% if can_manage and item.status == 'Confirmed' %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="waitlist"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">قائمة انتظار</button></form>
+        {% endif %}
+        {% if can_manage and item.status != 'Cancelled' %}
+          <form method="post" data-confirm="هل تريد إلغاء ترشيح هذا الموظف؟">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="nomination" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">إلغاء</button></form>
+        {% endif %}
+        {% if item.status != 'Cancelled' and item.status != 'Apology' and item.status != 'Substituted' %}
+          <a class="btn btn-ghost btn-sm" href="{% url 'training:nomination_apology' item.pk %}" title="اعتذار أو استبدال">{% icon "ban" %} اعتذار</a>
+        {% endif %}
+      </td>
+    </tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد ترشيحات بعد.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% if can_add or can_manage %}
+  <div class="grid-2 mt-18">
+    {% if can_add %}
+    <section class="form-card">
+      <div class="form-card-head"><div class="titles"><h3>إضافة مرشح</h3><p>من موظفي الوحدة فقط</p></div></div>
+      <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add">
+        <div class="field full"><label>الموظف</label><select class="select" name="employee_file_number" required><option value="">اختر</option>{% for employee in employees %}<option value="{{ employee.file_number }}">{{ employee.full_name }} — {{ employee.file_number }} — {{ employee.job_title }}</option>{% empty %}<option value="" disabled>لا يوجد موظفون نشطون في هذه الوحدة</option>{% endfor %}</select></div>
+        <div class="field full"><label>المجموعة</label><select class="select" name="group" required>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }} · {{ group.start_date|date:"d/m/Y" }}</option>{% endfor %}</select></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "usercheck" %} ترشيح</button></div>
+      </form>
+    </section>
+    {% endif %}
+    {% if can_manage %}
+    <section class="form-card">
+      <div class="form-card-head"><div class="titles"><h3>تفويض ترشيح</h3><p>خصم من الحصة المتاحة</p></div></div>
+      <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="delegate">
+        <div class="field"><label>اسم المستخدم</label><input class="input" name="username" required dir="ltr"></div>
+        <div class="field"><label>الاسم</label><input class="input" name="full_name"></div>
+        <div class="field"><label>رقم الملف</label><input class="input" name="employee_file_number" dir="ltr"></div>
+        <div class="field"><label>الحصة</label><input class="input" type="number" name="quota" min="1" max="{{ row.remaining_count }}" required></div>
+        <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "user" %} تفويض</button></div>
+      </form>
+    </section>
+    {% endif %}
+    {% if can_manage and row.status != 'Cancelled' and row.status != 'Closed' %}
+    <section class="form-card">
+      <div class="form-card-head"><div class="titles"><h3>مسؤول إدارة الوحدة</h3><p>{% if row.manager_username %}الحالي: {{ row.manager_name|default:row.manager_username }} ({{ row.manager_file_number }}){% else %}لم يُحدد مدير — عيّن مسؤولًا برقم الملف الوظيفي{% endif %}</p></div></div>
+      <form class="form-card-body form-grid" method="post" data-confirm="هل تريد تحديث مسؤول إدارة الوحدة؟">{% csrf_token %}<input type="hidden" name="action" value="assign-manager">
+        <div class="field"><label>المسؤول عن إدارة الوحدة</label>
+          <input class="input" name="manager_file_number" maxlength="30" value="{{ row.manager_file_number }}">
+          <input type="hidden" name="manager_name" value="{{ row.manager_name }}">
+          <div class="field-hint">يُستخدم عند غياب مدير فعلي في الهيكل التنظيمي — يُمنح صلاحية إدارة الترشيحات لصاحب الرقم، ويجب أن يكون له حساب مستخدم نشط. اتركه فارغًا للإزالة.</div>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "usercheck" %} حفظ المسؤول</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if can_withdraw %}
+  <section class="form-card mt-18">
+    <div class="form-card-head"><div class="titles"><h3>سحب طلب الترشيح</h3><p>يُغلق الطلب ويُلغي الترشيحات المبدئية غير المؤكدة</p></div></div>
+    <form class="form-card-body form-grid" method="post" data-confirm="هل تريد سحب طلب الترشيح بالكامل؟">{% csrf_token %}
+      <input type="hidden" name="action" value="withdraw">
+      <div class="field full"><label>سبب السحب</label><textarea class="input textarea" name="reason" rows="2" required maxlength="500"></textarea></div>
+      <div class="form-actions"><button class="btn btn-ghost" type="submit">{% icon "ban" %} سحب الطلب</button></div>
+    </form>
+  </section>
+{% endif %}
+
+{% if row.delegates.all %}
+  <section class="ana-card mt-18"><div class="ana-card-head"><div><h3>التفويضات</h3><p>الحصص المفوضة</p></div></div>
+    <div class="dtable-wrap"><table class="dtable"><thead><tr><th>المستخدم</th><th>الاسم</th><th>الحصة</th><th>المستخدم منها</th><th>الحالة</th><th>ينتهي</th><th></th></tr></thead><tbody>{% for item in row.delegates.all %}<tr>
+      <td>{{ item.username }}</td>
+      <td>{{ item.full_name|default:"—" }}</td>
+      <td class="n">{{ item.quota }}</td>
+      <td class="n">{{ item.used_count }}</td>
+      <td>{{ item.get_status_display }}</td>
+      <td>{{ item.expires_at|date:"d/m/Y"|default:"—" }}</td>
+      <td class="cell-actions">
+        {% if can_manage and item.status == 'Active' %}
+          <form method="post" class="inline-form" data-confirm="هل تريد سحب التفويض؟">{% csrf_token %}<input type="hidden" name="action" value="revoke-delegate"><input type="hidden" name="delegate" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "ban" %} سحب</button></form>
+          <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="update-delegate"><input type="hidden" name="delegate" value="{{ item.pk }}"><input class="input input-sm quota-input" type="number" name="quota" min="{{ item.used_count|default:1 }}" max="{{ row.requested_count }}" value="{{ item.quota }}" aria-label="الحصة"><button class="btn btn-ghost btn-sm" type="submit">حفظ</button></form>
+          <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="remind-delegate"><input type="hidden" name="delegate" value="{{ item.pk }}"><button class="btn btn-ghost btn-sm" type="submit">{% icon "bell" %} تذكير</button></form>
+        {% endif %}
+      </td>
+    </tr>{% endfor %}</tbody></table></div>
+  </section>
+{% endif %}
+
+{% if apologies %}
+  <section class="ana-card mt-18"><div class="ana-card-head"><div><h3>طلبات الاعتذار</h3><p>الطلبات المقدمة على ترشيحات هذه الوحدة</p></div></div>
+    <div class="dtable-wrap"><table class="dtable"><thead><tr><th>الموظف</th><th>المجموعة</th><th>النوع</th><th>السبب</th><th>البديل</th><th>الحالة</th><th>تاريخ الطلب</th></tr></thead><tbody>{% for item in apologies %}<tr>
+      <td class="cell-title">{{ item.row.nomination.employee_name }}<span class="cell-sub">{{ item.row.nomination.employee_file_number }}</span></td>
+      <td>{{ item.row.nomination.group.name }}</td>
+      <td>{{ item.row.get_type_display }}</td>
+      <td>{{ item.reason_label }}{% if item.row.notes %}<span class="cell-sub">{{ item.row.notes }}</span>{% endif %}</td>
+      <td>{% if item.row.substitute_name %}{{ item.row.substitute_name }}<span class="cell-sub">{{ item.row.substitute_file_number }}</span>{% else %}—{% endif %}</td>
+      <td><span class="badge {% if item.row.status == 'Approved' %}ok{% elif item.row.status == 'Rejected' %}danger{% else %}warn{% endif %}">{{ item.row.get_status_display }}</span></td>
+      <td>{{ item.row.created_at|date:"d/m/Y H:i" }}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  </section>
+{% endif %}
+{% endblock %}

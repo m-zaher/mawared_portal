@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "home" %}</span>
+  <div class="titles">
+    <h3>مرحبًا {{ welcome_name }}</h3>
+    <p>بوابة خدمات العاملين — خدماتك وطلباتك ومهامك وإشعاراتك في مكان واحد</p>
+  </div>
+  <div class="h-side">
+    {% if can_submit %}<a class="btn btn-gold btn-sm" href="{% url 'selfservice:create' %}" data-form-modal data-modal-title="تقديم طلب">{% icon "plus" %} تقديم طلب جديد</a>{% endif %}
+    {% if can_view_tasks %}
+      <a class="h-chip h-chip-btn" href="{% url 'workflow:my_tasks' %}">{% icon "inbox" %} مهامي {% if stats.tasks_open %}<b class="h-chip-count">{{ stats.tasks_open }}</b>{% endif %}</a>
+    {% endif %}
+    <span class="h-chip">{% icon "user" %} {{ role_label }}</span>
+    <span class="h-chip gold">{% icon "calendar" %} {% now "l j F Y" %}</span>
+  </div>
+</div>
+
+<div class="home-grid">
+  <section class="ana-card wide">
+    <div class="ana-card-head">
+      <div><h3>مؤشراتي</h3><p>ملخص سريع لطلباتي ومهامي وإشعاراتي</p></div>
+      <a class="link-btn" href="{% url 'core:profile' %}">ملفي الوظيفي {% icon "chevronleft" %}</a>
+    </div>
+    <div class="panel-body kpi-grid compact">
+      {% if can_submit %}
+        <a class="kpi" href="{% url 'selfservice:my_requests' %}">
+          <div class="k-top"><span class="k-ico">{% icon "clipboard" %}</span><div><div class="k-lbl">إجمالي طلباتي</div><div class="k-val">{{ stats.requests_total }}</div></div></div>
+          <div class="k-foot">
+            <span class="pill">قيد الإجراء {{ stats.requests_open }}</span>
+            <span class="pill warn">معاد {{ stats.requests_returned }}</span>
+            <span class="pill ok">معتمد {{ stats.requests_approved }}</span>
+            <span class="pill danger">مرفوض {{ stats.requests_rejected }}</span>
+          </div>
+        </a>
+      {% endif %}
+      {% if can_view_tasks %}
+        <a class="kpi" href="{% url 'workflow:my_tasks' %}">
+          <div class="k-top"><span class="k-ico">{% icon "inbox" %}</span><div><div class="k-lbl">مهام بانتظار إجرائي</div><div class="k-val">{{ stats.tasks_open }}</div></div></div>
+          <div class="k-foot"><span class="pill">مسودات {{ stats.requests_drafts }}</span>{% if stats.tasks_overdue %}<span class="pill danger">متأخرة {{ stats.tasks_overdue }}</span>{% endif %}</div>
+        </a>
+      {% endif %}
+      <a class="kpi" href="{% url 'core:notifications' %}">
+        <div class="k-top"><span class="k-ico">{% icon "bell" %}</span><div><div class="k-lbl">إشعارات غير مقروءة</div><div class="k-val">{{ stats.unread }}</div></div></div>
+        <div class="k-foot"><span class="pill">آخر التحديثات والتنبيهات</span></div>
+      </a>
+      {% if can_training and training_stats %}
+        <a class="kpi" href="{% url 'training:my_nominations' %}">
+          <div class="k-top"><span class="k-ico">{% icon "cap" %}</span><div><div class="k-lbl">تدريباتي القادمة</div><div class="k-val">{{ training_stats.upcoming }}</div></div></div>
+          <div class="k-foot"><span class="pill ok">شهاداتي {{ training_stats.certificates }}</span><span class="pill">اجتزت {{ training_stats.passed }}</span></div>
+        </a>
+      {% elif can_manage %}
+        <a class="kpi" href="{% url 'selfservice:queue' %}">
+          <div class="k-top"><span class="k-ico">{% icon "usercheck" %}</span><div><div class="k-lbl">بانتظار اعتمادك</div><div class="k-val">{{ stats.pending }}</div></div></div>
+          <div class="k-foot"><span class="pill warn">طلبات تحتاج قرارك</span></div>
+        </a>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>بياناتي الوظيفية</h3><p>البيانات المعتمدة في البوابة</p></div></div>
+    <div class="panel-body emp-rows">
+      <div class="emp-row"><span>الاسم</span><b>{{ user.display_name }}</b></div>
+      <div class="emp-row"><span>الرقم الوظيفي</span><b>{{ user.employee_file_number|default:"غير مرتبط" }}</b></div>
+      <div class="emp-row"><span>الوحدة التنظيمية</span><b>{{ user.org_unit.name|default:"—" }}</b></div>
+      <div class="emp-row"><span>الدور</span><b>{{ role_label }}</b></div>
+      <div class="emp-row"><span>اسم الدخول</span><b>{{ user.username }}</b></div>
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head">
+      <div><h3>طلباتي</h3><p>أحدث الطلبات وحالتها الحالية</p></div>
+      {% if can_submit %}<a class="link-btn" href="{% url 'selfservice:my_requests' %}">كل طلباتي {% icon "chevronleft" %}</a>{% endif %}
+    </div>
+    <div class="panel-body n-list">
+      {% for item in recent_requests %}
+        <a class="mini" href="{% url 'selfservice:detail' item.pk %}">
+          <span class="m-ico">{% icon "file" %}</span>
+          <span class="m-body"><b>{{ item.subject }}</b><span>{{ item.number }} · {{ item.request_type.name }}</span></span>
+          <span class="badge {{ item.status_tone }}">{{ item.status_label }}</span>
+        </a>
+      {% empty %}
+        <div class="empty"><div class="e-ico">{% icon "clipboard" %}</div><b>لا توجد طلبات بعد</b><p>ابدأ بتقديم طلب خدمة جديد من زر «تقديم طلب جديد».</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if can_training %}
+    <section class="ana-card">
+      <div class="ana-card-head">
+        <div><h3>تدريباتي</h3><p>ترشيحاتك ونتائجك التدريبية</p></div>
+        <a class="link-btn" href="{% url 'training:my_nominations' %}">كل ترشيحاتي {% icon "chevronleft" %}</a>
+      </div>
+      <div class="panel-body n-list">
+        {% for n in my_nominations %}
+          <a class="mini" href="{% url 'training:event_detail' n.event.pk %}">
+            <span class="m-ico">{% icon "cap" %}</span>
+            <span class="m-body"><b>{{ n.event.program.name }}</b><span>{{ n.event.code }} · {{ n.group.name }} · {{ n.event.start_date|date:"d/m/Y" }}</span></span>
+            <span class="badge {{ n.event.status_tone }}">{{ n.event.status_label }}</span>
+          </a>
+        {% empty %}
+          <div class="empty"><div class="e-ico">{% icon "cap" %}</div><b>لا توجد ترشيحات تدريبية</b><p>ستظهر هنا البرامج التي رُشحت لها وحالتها.</p></div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="ana-card wide">
+    <div class="ana-card-head">
+      <div><h3>الخدمات السريعة</h3><p>الخدمات التي أضفتها إلى المفضلة — ويمكنك إدارتها من دليل الخدمات</p></div>
+      <a class="link-btn" href="{% url 'selfservice:services' %}">دليل الخدمات {% icon "chevronleft" %}</a>
+    </div>
+    <div class="panel-body svc-grid">
+      {% for service in quick_services %}
+        <div class="svc{% if service.status != 'available' %} soon{% endif %}" data-href="{{ service.url }}">
+          <form method="post" action="{% url 'selfservice:services' %}">
+            {% csrf_token %}
+            <input type="hidden" name="favorite" value="{{ service.code }}">
+            <button type="submit" class="fav-star on" title="إزالة من المفضلة" aria-label="إزالة من المفضلة">{% icon "star" %}</button>
+          </form>
+          <span class="sv-ico">{% icon service.icon %}</span>
+          <b>{{ service.name_ar }}</b>
+          <p>{{ service.description }}</p>
+          <div class="sv-foot">
+            <span class="badge {% if service.status == 'available' %}ok{% elif service.status == 'wip' %}warn{% else %}muted{% endif %}">{{ service.status_label }}</span>
+            <span class="t-code">{{ service.category_label }}</span>
+          </div>
+          {% if service.url %}<a class="sv-link" href="{{ service.url }}" aria-label="{{ service.name_ar }}"></a>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if can_view_tasks %}
+    <section class="ana-card">
+      <div class="ana-card-head"><div><h3>مهامي</h3><p>إجراءات المراجعة والاعتماد المسندة إليك</p></div><a class="link-btn" href="{% url 'workflow:my_tasks' %}">كل المهام {% icon "chevronleft" %}</a></div>
+      <div class="panel-body n-list">
+        {% for task in recent_tasks %}
+          <a class="mini" href="{% url 'workflow:my_tasks' %}">
+            <span class="m-ico">{% icon "inbox" %}</span>
+            <span class="m-body"><b>{{ task.title }}</b><span>{% if task.due_at %}الاستحقاق {{ task.due_at|date:"d/m/Y H:i" }}{% else %}بدون موعد{% endif %}</span></span>
+            <span class="badge {{ task.status_tone }}">{{ task.status_label }}</span>
+          </a>
+        {% empty %}
+          <div class="empty"><div class="e-ico">{% icon "check" %}</div><b>لا توجد مهام مسندة إليك</b><p>ستظهر هنا المهام التي تحتاج إجراءً منك.</p></div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>الإشعارات</h3><p>آخر الرسائل والتنبيهات الواردة إليك</p></div><a class="link-btn" href="{% url 'core:notifications' %}">مركز الإشعارات {% icon "chevronleft" %}</a></div>
+    <div class="panel-body n-list">
+      {% for item in recent_notifications %}
+        <form method="post" action="{% url 'core:notification_read' item.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="mini mini-action">
+            <span class="m-ico">{% icon "bell" %}</span>
+            <span class="m-body"><b>{{ item.title }}</b><span>{{ item.body }}</span></span>
+            <span class="m-time">{% if item.read_at %}مقروء{% else %}جديد{% endif %}</span>
+          </button>
+        </form>
+      {% empty %}
+        <div class="empty"><div class="e-ico">{% icon "bell" %}</div><b>لا توجد إشعارات</b><p>ستظهر هنا التحديثات والتنبيهات الموجهة إليك.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if open_announcements %}
+    <section class="ana-card wide">
+      <div class="ana-card-head"><div><h3>إعلانات التوظيف والفرص الوظيفية</h3><p>الإعلانات المفتوحة حاليًا</p></div><a class="link-btn" href="{% url 'selfservice:announcements' %}">كل الإعلانات {% icon "chevronleft" %}</a></div>
+      <div class="panel-body ann-grid">
+        {% for item in open_announcements %}
+          <div class="ann">
+            <div class="a-top"><span class="a-title"><b>{{ item.job_title }}</b><span class="a-unit">{{ item.unit_name }} · {{ item.grade }}</span></span><span class="badge ok">مفتوح</span></div>
+            <span class="a-dates">آخر موعد للتقديم: {{ item.to_date|date:"d/m/Y" }}</span>
+            {% if item.description %}<p>{{ item.description }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="ana-card wide">
+    <div class="ana-card-head"><div><h3>خدمات ومعلومات إضافية</h3><p>روابط ومعلومات تُضاف تدريجيًا دون تغيير بنية البوابة</p></div></div>
+    <div class="panel-body svc-grid">
+      {% for card in extra_services %}
+        <div class="svc{% if card.status != 'available' %} soon{% endif %}">
+          <span class="sv-ico">{% icon card.icon %}</span>
+          <b>{{ card.name_ar }}</b>
+          <p>{{ card.description }}</p>
+          <div class="sv-foot"><span class="badge muted">{{ card.kind }}</span><span class="t-code">البوابة</span></div>
+          {% if card.url %}<a class="sv-link" href="{{ card.url }}" aria-label="{{ card.name_ar }}"></a>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if can_training and training_events %}
+    <section class="ana-card wide">
+      <div class="ana-card-head"><div><h3>أحدث الأحداث التدريبية</h3><p>البرامج المتاحة أو الجارية الآن</p></div><a class="link-btn" href="{% url 'training:events' %}">كل الأحداث {% icon "chevronleft" %}</a></div>
+      <div class="panel-body n-list">
+        {% for event in training_events %}
+          <a class="mini" href="{% url 'training:event_detail' event.pk %}">
+            <span class="m-ico">{% icon "calendar" %}</span>
+            <span class="m-body"><b>{{ event.name }}</b><span>{{ event.program.name }} · {{ event.start_date|date:"d/m/Y" }} — {{ event.end_date|date:"d/m/Y" }}</span></span>
+            <span class="badge {{ event.status_tone }}">{{ event.status_label }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

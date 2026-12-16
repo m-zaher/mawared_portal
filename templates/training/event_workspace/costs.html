@@ -1,0 +1,25 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>بنود التكلفة</h3><p>التقديري {{ event.total_estimated_cost|floatformat:0 }} · الفعلي {{ event.total_actual_cost|floatformat:0 }}</p></div>{% if item_permissions.cost %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="add-cost">{% icon "plus" %} إضافة تكلفة</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث بالبند أو المجموعة...' export_table='costs' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local>
+          <table class="dtable"><thead><tr><th>البند</th><th>المجموعة</th><th>الكمية</th><th>الوحدة</th><th>التقديري</th><th>الفعلي</th><th>العملة</th><th></th></tr></thead><tbody>{% for cost in costs %}<tr><td class="cell-title">{{ cost.get_cost_item_display }}</td><td>{{ cost.group.name|default:"الحدث" }}</td><td class="n">{{ cost.quantity }}</td><td class="n">{{ cost.unit_cost }}</td><td class="n">{{ cost.estimated_total }}</td><td class="n">{{ cost.actual_cost }}</td><td>{{ cost.currency }}</td><td>{% if item_permissions.cost %}{% include 'training/_event_item_actions.html' with event=event item_type='cost' item=cost %}{% endif %}</td></tr>{% empty %}<tr><td colspan="8" class="muted ta-center">لا توجد تكاليف مسجلة.</td></tr>{% endfor %}</tbody></table>
+        </div>
+      </section>
+      {% if item_permissions.cost %}
+        <section class="form-card" data-modal="add-cost"><div class="form-card-head"><div class="titles"><h3>إضافة تكلفة</h3></div></div>
+          <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-cost"><input type="hidden" name="tab" value="costs">
+            <div class="field"><label>البند</label><select class="select" name="cost_item"><option value="TrainerFees">أتعاب المدربين</option><option value="ExternalEntities">تكاليف الجهات الخارجية</option><option value="Transport">انتقالات</option><option value="Accommodation">إقامة</option><option value="Hospitality">ضيافة</option><option value="Materials">مواد علمية</option><option value="Equipment">تجهيزات</option><option value="Halls">قاعات</option><option value="ExamFees">رسوم اختبارات وشهادات</option><option value="Misc">مصروفات أخرى</option></select></div>
+            <div class="field"><label>المجموعة</label><select class="select" name="group"><option value="">الحدث</option>{% for group in groups %}<option value="{{ group.pk }}">{{ group.name }}</option>{% endfor %}</select></div>
+            <div class="field"><label>الكمية</label><input class="input" type="number" step="0.01" name="quantity" value="1"></div>
+            <div class="field"><label>تكلفة الوحدة</label><input class="input" type="number" step="0.01" name="unit_cost" value="0"></div>
+            <div class="field"><label>الإجمالي التقديري</label><input class="input" type="number" step="0.01" name="estimated_total" value="0"></div>
+            <div class="field"><label>الفعلي</label><input class="input" type="number" step="0.01" name="actual_cost" value="0"></div>
+            <div class="field"><label>العملة</label><select class="select" name="currency"><option value="EGP">جنيه مصري</option><option value="USD">دولار</option><option value="EUR">يورو</option></select></div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة</button></div>
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

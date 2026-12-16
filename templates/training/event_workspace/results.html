@@ -1,0 +1,58 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      {% include 'training/event_workspace/_sections_nav.html' %}
+      {% if actions.return_results %}
+        <section class="form-card" data-modal="return-results"><div class="form-card-head"><div class="titles"><h3>إرجاع النتائج للتعديل</h3><p>اذكر سبب الإرجاع ليتم تصحيح النتائج وإعادة إرسالها</p></div></div>
+          <form class="form-card-body" method="post" data-confirm="هل تريد إرجاع نتائج هذا الحدث للتعديل؟">{% csrf_token %}<input type="hidden" name="action" value="return-results">
+            <div class="field"><label>السبب</label><input class="input" name="reason" required></div>
+            <div class="form-actions"><button class="btn btn-gold" type="submit">{% icon "refresh" %} إرجاع النتائج</button></div>
+          </form>
+        </section>
+      {% endif %}
+      {% if workspace_section == 'results' %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>نتائج المتدربين</h3><p>{{ results.paginator.count }} نتيجة مسجلة</p></div>
+        <div class="toolbar-actions">
+          {% if actions.return_results %}
+            <button type="button" class="btn btn-gold btn-sm" data-modal-open="return-results">{% icon "refresh" %} إرجاع النتائج</button>
+          {% endif %}
+        </div></div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الموظف أو المجموعة...' export_table='results' employee_page=results %}
+        <p class="field-hint">{{ event.program.pass_rule }} · تُحتسب النتائج مع حفظ الحضور والدرجات. بعد اكتمالها يمكن للمخوّل اعتمادها من أعلى الصفحة. إصدار الشهادات إجراء مستقل.</p>
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>الموظف</th><th>المجموعة</th><th>الحضور</th><th>الدرجة</th><th>النتيجة</th><th>الاعتماد</th></tr></thead><tbody>{% for result in results %}<tr><td class="cell-title">{{ result.employee_name }}</td><td>{{ result.group.name }}</td><td class="n">{{ result.attendance_percent }}%</td><td class="n">{% if event.program.pass_method == 'Attendance' %}—{% else %}{{ result.final_score }}{% endif %}</td><td><span class="badge {% if result.status == 'Passed' %}ok{% elif result.status == 'Failed' %}danger{% else %}warn{% endif %}">{{ result.status_label }}</span>{% if result.fail_reason %}<span class="cell-sub">{{ result.fail_reason }}</span>{% endif %}</td><td>{% if result.approved %}معتمد{% else %}قيد المراجعة{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد نتائج مطابقة. راجع متطلبات اجتياز البرنامج.</td></tr>{% endfor %}</tbody></table></div>
+      </section>
+      {% endif %}
+
+      {% if workspace_section == 'tests' %}
+      <section class="ana-card">
+        <div class="ana-card-head">
+          <div><h3>الاختبارات والدرجات</h3><p>الاختبارات المرتبطة بمجموعات الحدث</p></div>
+          {% if can_manage %}<div class="toolbar-actions"><a class="btn btn-primary btn-sm" href="{% url 'training:assessment_create' %}?event={{ event.pk }}{{ group_query }}&amp;from={{ request.get_full_path|urlencode }}" data-form-modal>{% icon "plus" %} إضافة اختبار</a></div>{% endif %}
+        </div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الاختبار...' export_table='tests' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable"><thead><tr><th>الاختبار</th><th>المجموعة</th><th>العظمى</th><th>النجاح</th><th>الوزن</th><th></th></tr></thead><tbody>{% for test in tests %}<tr><td class="cell-title">{{ test.name }}</td><td>{{ test.group.name }}</td><td class="n">{{ test.max_score }}</td><td class="n">{{ test.pass_score }}</td><td class="n">{{ test.weight }}</td><td class="cell-actions"><a class="btn btn-ghost btn-sm" href="{% url 'training:group_workspace' test.group_id %}?tab=tests&amp;test={{ test.pk }}&amp;from={{ request.get_full_path|urlencode }}" data-form-modal data-modal-title="درجات {{ test.name }}">الدرجات</a>{% if can_manage %}<a class="btn btn-ghost btn-sm" href="{% url 'training:assessment_edit' test.pk %}?modal=1&amp;from={{ request.get_full_path|urlencode }}" data-form-modal data-modal-title="تعديل الاختبار">{% icon "edit" %} تعديل</a><a class="btn btn-ghost btn-sm danger" href="{% url 'training:assessment_delete' test.pk %}?from={{ request.get_full_path|urlencode }}" data-form-modal data-modal-title="حذف الاختبار">{% icon "trash" %} حذف</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد اختبارات — استخدم «إضافة اختبار» لإنشاء أول اختبار لهذا الحدث.</td></tr>{% endfor %}</tbody></table></div>
+      </section>
+      {% endif %}
+
+      {% if workspace_section == 'certificates' %}
+      {% if can_issue_certificates and groups %}
+        <section class="ana-card">
+          <div class="ana-card-head"><div><h3>إصدار شهادات المجموعات</h3><p>إصدار يدوي للشهادات من النتائج المعتمدة بعد اكتمال الحضور والنتائج</p></div></div>
+          {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة...'  export_table='certificates' %}
+          <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+            <thead><tr><th>المجموعة</th><th>السعة</th><th>الفترة</th><th></th></tr></thead>
+            <tbody>{% for group in groups %}<tr><td class="cell-title">{{ group.name }}<span class="cell-sub">{{ group.code }}</span></td><td class="n">{{ group.capacity }}</td><td>{{ group.start_date|date:"d/m/Y" }} — {{ group.end_date|date:"d/m/Y" }}</td><td>{% if group.can_issue %}<a class="btn btn-ghost btn-sm" href="{% url 'training:certificate_issue' group.pk %}" data-form-modal data-modal-title="إصدار الشهادات">{% icon "award" %} إصدار الشهادات</a>{% else %}<span class="muted">لا توجد شهادات جديدة مستحقة</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="muted ta-center">لا توجد مجموعات.</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </section>
+      {% endif %}
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>الشهادات الصادرة</h3><p>{{ certificates.paginator.count }} شهادة للحدث</p></div>{% if event_cert_count and can_print_event_certificates %}<div class="toolbar-actions"><a class="btn btn-ghost btn-sm" href="{% url 'training:event_certificates_pdf' event.pk %}" target="_blank" rel="noopener">{% icon "print" %} طباعة كل الشهادات ({{ event_cert_count }})</a></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم الموظف أو رقم الشهادة...' export_table='issued_certificates' employee_page=certificates %}
+        <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable">
+          <thead><tr><th>رقم الشهادة</th><th>الموظف</th><th>المجموعة</th><th>النوع</th><th>الإصدار</th><th></th></tr></thead>
+          <tbody>{% for certificate in certificates %}<tr><td class="cell-title">{{ certificate.code }}{% if certificate.revoked %}<span class="badge danger">ملغاة</span>{% endif %}</td><td>{{ certificate.employee_name }}<span class="cell-sub">{{ certificate.employee_file_number }}</span></td><td>{{ certificate.group.name|default:"—" }}</td><td>{{ certificate.get_type_display }}</td><td class="n">{{ certificate.issued_at|date:"d/m/Y" }}</td><td class="cell-actions">{% if not certificate.revoked %}{% if can_print_certificates or certificate.employee_file_number == request.user.employee_file_number %}<a class="btn btn-ghost btn-sm" href="{% url 'training:certificate_pdf' certificate.pk %}" target="_blank" rel="noopener">{% icon "print" %} طباعة</a>{% endif %}{% endif %}{% if certificate.revoked and can_issue_certificates and certificate.result.approved %}<a class="btn btn-ghost btn-sm" href="{% url 'training:certificate_issue' certificate.group_id %}?reissue={{ certificate.pk }}" data-form-modal data-modal-title="إعادة إصدار الشهادة">إعادة إصدار</a>{% endif %}{% if can_approve and not certificate.revoked %}<a class="btn btn-ghost btn-sm danger" href="{% url 'training:certificate_revoke' certificate.pk %}?next={{ request.get_full_path|urlencode }}" data-form-modal data-modal-title="إلغاء الشهادة">{% icon "ban" %} إلغاء</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد شهادات صادرة بعد — أصدرها من قسم «إصدار شهادات المجموعات».</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </section>
+      {% endif %}
+    </div>
+

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "chart" %}</span>
+  <div class="titles"><h3>لوحة التدريب</h3><p>مؤشرات البرامج والخطط والأحداث والترشيحات والنتائج</p></div>
+  <a class="btn btn-ghost" href="{% url 'training:records' %}">{% icon "list" %} سجل المؤشرات</a>
+  <a class="btn btn-ghost" href="{% url 'training:events' %}">{% icon "calendar" %} الأحداث</a>
+  <a class="btn btn-ghost" href="{% url 'training:reports' %}">{% icon "file" %} التقارير</a>
+</div>
+
+<div class="kpi-grid dash-kpis">
+  <a class="kpi" href="{% url 'training:programs' %}"><div class="k-top"><span class="k-ico">{% icon "cap" %}</span><div><div class="k-lbl">البرامج التدريبية</div><div class="k-val">{{ stats.programs }}</div></div></div><div class="k-foot"><span class="pill ok">معتمد {{ stats.active_programs }}</span></div></a>
+  <a class="kpi" href="{% url 'training:records' %}?dataset=events"><div class="k-top"><span class="k-ico">{% icon "calendar" %}</span><div><div class="k-lbl">الأحداث التدريبية</div><div class="k-val">{{ stats.events }}</div></div></div><div class="k-foot"><span class="pill info">جارية {{ stats.open_events }}</span></div></a>
+  <a class="kpi" href="{% url 'training:records' %}?dataset=needs"><div class="k-top"><span class="k-ico">{% icon "list" %}</span><div><div class="k-lbl">الاحتياجات</div><div class="k-val">{{ stats.needs }}</div></div></div><div class="k-foot"><span class="pill warn">تحتاج إجراء {{ stats.needs_pending }}</span></div></a>
+  <a class="kpi" href="{% url 'training:records' %}?dataset=plans"><div class="k-top"><span class="k-ico">{% icon "calendar" %}</span><div><div class="k-lbl">الخطط</div><div class="k-val">{{ stats.plans }}</div></div></div><div class="k-foot"><span class="pill ok">معتمدة {{ stats.approved_plans }}</span></div></a>
+  <a class="kpi" href="{% url 'training:records' %}?dataset=nominations"><div class="k-top"><span class="k-ico">{% icon "usercheck" %}</span><div><div class="k-lbl">الترشيحات</div><div class="k-val">{{ stats.nominations }}</div></div></div><div class="k-foot"><span class="pill ok">مؤكد {{ stats.confirmed }}</span></div></a>
+  <a class="kpi" href="{% url 'training:results' %}"><div class="k-top"><span class="k-ico">{% icon "award" %}</span><div><div class="k-lbl">النتائج</div><div class="k-val">{{ stats.results }}</div></div></div><div class="k-foot"><span class="pill ok">اجتاز {{ stats.passed }}</span></div></a>
+  <a class="kpi" href="{% url 'training:certificates' %}"><div class="k-top"><span class="k-ico">{% icon "download" %}</span><div><div class="k-lbl">الشهادات</div><div class="k-val">{{ stats.certificates }}</div></div></div><div class="k-foot"><span class="pill">سارية</span></div></a>
+  <a class="kpi" href="{% url 'training:report_costs' %}"><div class="k-top"><span class="k-ico">{% icon "wallet" %}</span><div><div class="k-lbl">التكاليف الفعلية</div><div class="k-val">{{ stats.cost|floatformat:0 }}</div></div></div><div class="k-foot"><span class="pill">ج.م</span></div></a>
+</div>
+
+<div class="home-grid mt-18">
+  <section class="ana-card wide">
+    <div class="ana-card-head"><div><h3>الأحداث القادمة</h3><p>أقرب الأحداث حسب تاريخ البداية</p></div><a class="link-btn" href="{% url 'training:events' %}">كل الأحداث {% icon "chevronleft" %}</a></div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>الحدث</th><th>البرنامج</th><th>البداية</th><th>السعة</th><th>الحالة</th></tr></thead>
+      <tbody>{% for event in upcoming %}<tr><td class="cell-title"><a href="{% url 'training:event_detail' event.pk %}">{{ event.name }}</a></td><td>{{ event.program.name }}</td><td>{{ event.start_date|date:"d/m/Y" }}</td><td class="n">{{ event.total_capacity }}</td><td><span class="badge {{ event.status_tone }}">{{ event.status_label }}</span></td></tr>{% empty %}<tr><td colspan="5" class="muted ta-center">لا توجد أحداث قادمة.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>حالات الأحداث</h3><p>توزيع الأحداث حسب الحالة</p></div></div>
+    <div class="panel-body emp-rows">
+      {% for row in status_counts %}<div class="emp-row"><span>{{ row.status }}</span><b>{{ row.total }}</b></div>{% empty %}<div class="empty"><div class="e-ico">{% icon "calendar" %}</div><b>لا توجد أحداث</b></div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="ana-card">
+    <div class="ana-card-head"><div><h3>أكثر البرامج تنفيذًا</h3><p>عدد الأحداث والترشيحات</p></div></div>
+    <div class="panel-body emp-rows">
+      {% for program in top_programs %}<div class="emp-row"><span>{{ program.name }}</span><b>{{ program.event_count }} حدث</b></div>{% empty %}<div class="empty"><div class="e-ico">{% icon "cap" %}</div><b>لا توجد برامج</b></div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="ana-card wide">
+    <div class="ana-card-head"><div><h3>الخطط التدريبية</h3><p>متابعة تنفيذ الخطط</p></div><a class="link-btn" href="{% url 'training:plans' %}">كل الخطط {% icon "chevronleft" %}</a></div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>الخطة</th><th>السنة</th><th>المستهدف</th><th>استكملوا</th><th>الميزانية</th><th>الحالة</th></tr></thead>
+      <tbody>{% for plan in plan_rows %}<tr><td class="cell-title"><a href="{% url 'training:plan_detail' plan.pk %}">{{ plan.name }}</a></td><td>{{ plan.year }}</td><td class="n">{{ plan.total_target }}</td><td class="n">{{ plan.total_completed }}</td><td class="n">{{ plan.estimated_budget|default:0|floatformat:0 }}</td><td>{{ plan.get_status_display }}</td></tr>{% empty %}<tr><td colspan="6" class="muted ta-center">لا توجد خطط.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="ana-card wide">
+    <div class="ana-card-head"><div><h3>أحدث الأحداث</h3><p>آخر ما تم إنشاؤه أو تحديثه</p></div></div>
+    <div class="n-list">
+      {% for event in recent %}<a class="mini" href="{% url 'training:event_detail' event.pk %}"><span class="m-ico">{% icon "calendar" %}</span><span class="m-body"><b>{{ event.name }}</b><span>{{ event.code }} · {{ event.program.name }} · {{ event.start_date|date:"d/m/Y" }}</span></span><span class="badge {{ event.status_tone }}">{{ event.status_label }}</span></a>{% empty %}<div class="empty"><div class="e-ico">{% icon "calendar" %}</div><b>لا توجد أحداث</b></div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

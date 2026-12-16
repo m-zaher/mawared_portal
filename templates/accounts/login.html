@@ -1,0 +1,126 @@
+{% load static portal %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>تسجيل الدخول · موارد بلس</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'brand/mawared-plus-logo.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<div class="lp">
+  <div class="lp-shapes" aria-hidden="true">
+    <span class="lp-shape s1"></span>
+    <span class="lp-shape s2"></span>
+    <span class="lp-shape s3"></span>
+  </div>
+
+  <div class="lp-card">
+    <div class="lp-brand">
+      <div class="lp-shimmer"></div>
+      <div class="lp-strip"></div>
+      <div class="lp-orbit o1"></div>
+      <div class="lp-orbit o2"></div>
+
+      <div class="lp-brand-content">
+        <div class="brand-main">
+          <div class="brand-hero">
+            <div class="logo-box">
+              <div class="ring-outer"></div>
+              <div class="ring"></div>
+              <div class="logo-inner">
+                <img src="{% static 'brand/mawared-plus-logo.svg' %}" alt="موارد بلس">
+              </div>
+            </div>
+
+            <div class="brand-name-block">
+              <div class="brand-name"><span class="b-main">موارد</span><span class="b-plus">+</span></div>
+              <div class="brand-underline"></div>
+              <div class="brand-slogan">تجربة رقمية متكاملة للموارد البشرية</div>
+            </div>
+          </div>
+
+          <div class="brand-divider"></div>
+
+          <p class="brand-statement">
+            نبنى <span class="hl">مستقبل الموارد البشرية</span><br>
+            نحو منظومة رقمية متكاملة تجمع الابتكار والتميز
+          </p>
+
+          <div class="brand-points">
+            <span class="bp">{% icon "refresh" %} تكامل مؤسسي</span>
+            <span class="bp-sep"></span>
+            <span class="bp">{% icon "star" %} تجربة موحدة</span>
+            <span class="bp-sep"></span>
+            <span class="bp">{% icon "check" %} إنجاز أسرع</span>
+          </div>
+        </div>
+
+        <div class="brand-foot">
+          <div class="brand-badge">{% icon "building" %} مساعد رئيس مجلس الإدارة للموارد البشرية</div>
+          <div class="brand-copy">© {{ year }} الهيئة القومية للبريد — جميع الحقوق محفوظة</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lp-form">
+      <div class="lp-mobile-brand">
+        <span class="lmb-logo"><img src="{% static 'brand/mawared-plus-logo.svg' %}" alt="موارد بلس"></span>
+        <div>
+          <b>موارد بلس</b>
+          <span>خطوات أقل.. إنجازات أكثر</span>
+        </div>
+      </div>
+
+      <div class="lp-form-head">
+        <h1>مرحباً بك</h1>
+        <p>سجّل دخولك للوصول إلى حسابك</p>
+      </div>
+
+      {% if form.errors %}
+        <div class="lp-alert" role="alert">
+          {% icon "alert" %}
+          <span>
+            {% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+            {% for field in form.visible_fields %}{% for error in field.errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% endfor %}
+          </span>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'accounts:login' %}" autocomplete="on">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="lp-field">
+          <label for="username">اسم المستخدم</label>
+          <div class="lp-input-wrap">
+            <input id="username" class="lp-input" name="username" autocomplete="username" autofocus
+              value="{{ form.username.value|default:'' }}" placeholder="أدخل اسم المستخدم" required>
+            <span class="lp-ico">{% icon "users" %}</span>
+          </div>
+        </div>
+
+        <div class="lp-field">
+          <label for="password">كلمة المرور</label>
+          <div class="lp-input-wrap">
+            <input id="password" class="lp-input" name="password" type="password" autocomplete="current-password"
+              placeholder="أدخل كلمة المرور" required>
+            <span class="lp-ico">{% icon "shield" %}</span>
+            <button type="button" class="lp-pw" id="pw-toggle" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور" tabindex="-1">
+              <span class="pw-eye">{% icon "eye" %}</span>
+              <span class="pw-ban" hidden>{% icon "ban" %}</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="lp-btn">
+          {% icon "login" %}<span>تسجيل الدخول</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

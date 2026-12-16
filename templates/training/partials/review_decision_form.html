@@ -1,0 +1,120 @@
+{% load portal %}
+{% comment %} ===================================================================
+   partial: review_decision_form.html
+   متغيرات مطلوبة:
+     need              — كائن TrainingNeed
+     review_actions    — set/dict من القرارات المتاحة: 'approve','return','exclude'
+     review_categories — queryset التصنيفات (للاعتماد فقط)
+     review_programs   — queryset البرامج  (للاعتماد فقط)
+     priority_choices  — قائمة (value, label) للأولوية
+   متغيرات اختيارية:
+     action_name  — قيمة حقل name="action"  (افتراضي: "review-one")
+     need_field   — اسم حقل hidden للـ pk (افتراضي: "need")
+=================================================================== {% endcomment %}
+{% with action_name=action_name|default:"review-one" need_field=need_field|default:"need" %}
+<div class="review-need-info">
+  <div class="review-facts">
+    <div class="fact"><span>التصنيف</span><b>{{ need.category.name|default:"—" }}</b></div>
+    <div class="fact"><span>البرنامج الحالي</span><b>{{ need.proposed_program.name|default:"—" }}</b></div>
+    <div class="fact"><span>الأولوية</span><b>{{ need.get_priority_display }}</b></div>
+    <div class="fact"><span>العدد المستهدف</span><b>{{ need.target_count }}</b></div>
+    <div class="fact"><span>المهارة المطلوبة</span><b class="pre-line">{{ need.skill_description|default:"—" }}</b></div>
+    {% if need.review_reason %}<div class="fact wide"><span>ملاحظة الجهة</span><b class="pre-line">{{ need.review_reason }}</b></div>{% endif %}
+  </div>
+</div>
+
+<form method="post" class="form-grid review-decision-form js-review-form mt-14">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="{{ action_name }}">
+  <input type="hidden" name="{{ need_field }}" value="{{ need.pk }}">
+
+  <div class="review-decision full" role="radiogroup" aria-label="قرار المراجعة">
+    {% if 'approve' in review_actions %}
+      <label class="rd-opt is-on" data-decision="approve">
+        <input type="radio" name="decision" value="approve" checked>
+        <span class="rd-pill">
+          <span class="rd-ic">{% icon "check" %}</span>
+          <span class="rd-txt"><b>اعتماد</b><small>يُعتمد ويصبح جاهزًا للتخطيط</small></span>
+        </span>
+      </label>
+    {% endif %}
+    {% if 'return' in review_actions %}
+      <label class="rd-opt{% if 'approve' not in review_actions %} is-on{% endif %}" data-decision="return">
+        <input type="radio" name="decision" value="return"{% if 'approve' not in review_actions %} checked{% endif %}>
+        <span class="rd-pill">
+          <span class="rd-ic">{% icon "refresh" %}</span>
+          <span class="rd-txt"><b>إرجاع للاستكمال</b><small>يعود إلى الجهة المسجلة ليُكمل بياناته</small></span>
+        </span>
+      </label>
+    {% endif %}
+    {% if 'exclude' in review_actions %}
+      <label class="rd-opt{% if 'approve' not in review_actions and 'return' not in review_actions %} is-on{% endif %}" data-decision="exclude">
+        <input type="radio" name="decision" value="exclude"{% if 'approve' not in review_actions and 'return' not in review_actions %} checked{% endif %}>
+        <span class="rd-pill">
+          <span class="rd-ic">{% icon "ban" %}</span>
+          <span class="rd-txt"><b>استبعاد</b><small>يُستبعد من دورة المراجعة</small></span>
+        </span>
+      </label>
+    {% endif %}
+  </div>
+
+  {% if 'approve' in review_actions %}
+  <div class="review-edit-fields full">
+    <div class="review-edit-head">
+      <b>تعديلات على بيانات الاحتياج</b>
+      <span>تُطبَّق فقط مع قرار «اعتماد» — لا تُرسل مع الإرجاع أو الاستبعاد</span>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label>التصنيف بعد المراجعة</label>
+        <select class="select" id="rv-cat-{{ need.pk }}" name="category">
+          <option value="">— اختر التصنيف —</option>
+          {% for cat in review_categories %}
+            <option value="{{ cat.pk }}"{% if need.category_id == cat.pk %} selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>البرنامج بعد المراجعة</label>
+        <select class="select" name="program" data-filter-source="rv-cat-{{ need.pk }}" data-category-strict>
+          <option value="">— اختر البرنامج —</option>
+          {% for program in review_programs %}
+            <option value="{{ program.pk }}"{% if need.proposed_program_id == program.pk %} selected{% endif %}
+                    data-category="{{ program.category_id|default:'' }}">{{ program.name }}</option>
+          {% endfor %}
+        </select>
+        <div class="field-hint">البرامج تتبع التصنيف المحدد.</div>
+      </div>
+      <div class="field">
+        <label>العدد المعتمد بعد المراجعة</label>
+        <input class="input" type="number" name="approved_count" min="1" max="{{ need.target_count }}" value="{{ need.approved_count|default:need.target_count }}">
+        <div class="field-hint">العدد المطلوب من الجهة: {{ need.target_count }} — يُعتمد منه الفعلي.</div>
+      </div>
+      <div class="field">
+        <label>الأولوية النهائية</label>
+        <select class="select" name="final_priority">
+          <option value="">— اختر الأولوية —</option>
+          {% for value, label in priority_choices %}
+            <option value="{{ value }}"{% if need.final_priority|default:need.priority == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="field full" data-reason-field hidden>
+    <label>ملاحظة / سبب <span class="req" data-reason-req hidden>*</span></label>
+    <textarea class="input textarea" name="reason" rows="3" maxlength="1000"
+              placeholder="يصل لصاحب الاحتياج عند الإرجاع"></textarea>
+    <div class="field-hint" data-reason-hint></div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" data-review-submit
+            data-confirm="سيتم اعتماد الاحتياج. متابعة؟">
+      <span class="btn-label">اعتماد</span>
+    </button>
+  </div>
+</form>
+{% endwith %}

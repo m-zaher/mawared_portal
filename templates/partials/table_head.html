@@ -1,0 +1,15 @@
+{% load portal %}
+<tr>
+  {% for col in table_columns %}
+    <th class="ta-{{ col.align }}{% if col.sortable %} sortable{% endif %}" data-col="{{ col.key }}">
+      {% if col.sortable %}
+        <a class="dt-sort" href="?{% url_replace sort=col.key dir=col.next_dir %}">
+          {{ col.label }}
+          {% if col.sorted == 'asc' %}{% icon "up" %}{% elif col.sorted == 'desc' %}{% icon "chevrondown" %}{% endif %}
+        </a>
+      {% else %}
+        {{ col.label }}
+      {% endif %}
+    </th>
+  {% endfor %}
+</tr>

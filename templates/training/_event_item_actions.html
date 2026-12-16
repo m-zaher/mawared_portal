@@ -1,0 +1,9 @@
+{% load portal %}
+<div class="row-actions">
+  {% if item_type != 'group' or item.status == 'Planned' %}
+    <a class="icon-btn sm" href="{% url 'training:event_item_edit' event.pk item_type item.pk %}" data-form-modal title="تعديل" aria-label="تعديل">{% icon "edit" %}</a>
+  {% endif %}
+  <form method="post" action="{% url 'training:event_item_delete' event.pk item_type item.pk %}" data-confirm="هل تريد حذف هذا العنصر؟{% if confirm_note %} {{ confirm_note }}{% endif %}">{% csrf_token %}
+    <button class="icon-btn sm danger" type="submit" title="حذف" aria-label="حذف">{% icon "trash" %}</button>
+  </form>
+</div>

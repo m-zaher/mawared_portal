@@ -1,0 +1,37 @@
+{% load portal %}
+    <div class="tab-panel" data-modal-scope>
+      <section class="ana-card">
+        <div class="ana-card-head"><div><h3>مجموعات التنفيذ</h3><p>{{ groups|length }} مجموعة مسجلة</p></div>{% if item_permissions.group %}<div class="toolbar-actions"><button type="button" class="btn btn-primary btn-sm" data-modal-open="add-group">{% icon "plus" %} إضافة مجموعة</button></div>{% endif %}</div>
+        {% include 'training/_event_toolbar.html' with placeholder='ابحث باسم المجموعة أو الموقع...' export_table='groups' %}
+        <div class="dtable-wrap" data-dt-table data-dt-local>
+          <table class="dtable">
+            <thead><tr><th>المجموعة</th><th>الفترة</th><th>السعة</th><th>الموقع</th><th>المدربون</th><th>المنسقون</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>{% for group in groups %}<tr><td class="cell-title">{{ group.name }}</td><td>{{ group.start_date|date:"d/m/Y" }} — {{ group.end_date|date:"d/m/Y" }}</td><td class="n">{{ group.capacity }}</td><td>{% if group.center %}{{ group.center.name }}{% elif group.external_entity %}{{ group.external_entity.name }}{% else %}—{% endif %}{% if group.hall %} · {{ group.hall.name }}{% endif %}{% if group.contract %}<span class="cell-sub">{{ group.contract.contract_no }}</span>{% endif %}</td><td class="n">{{ group.trainers.count }}</td><td class="n">{{ group.coordinators.count }}</td><td><span class="badge {% if group.status == 'Completed' %}ok{% elif group.status == 'InProgress' %}info{% elif group.status == 'Cancelled' %}danger{% else %}muted{% endif %}">{{ group.get_status_display }}</span></td><td><div class="row-actions"><a class="icon-btn sm" href="{% url 'training:group_workspace' group.pk %}" title="ملف التنسيق" aria-label="ملف التنسيق">{% icon "users" %}</a><button type="button" class="icon-btn sm" data-modal-open="group-units-{{ group.pk }}" title="وحدات المجموعة" aria-label="وحدات المجموعة">{% icon "layers" %}</button>{% if item_permissions.group %}{% include 'training/_event_item_actions.html' with event=event item_type='group' item=group confirm_note='يشمل حذف المجموعة أيامها وجلساتها وتجهيزاتها.' %}{% endif %}</div></td></tr>{% empty %}<tr><td colspan="8" class="muted ta-center">لا توجد مجموعات. أضف مجموعة لبدء التنفيذ.</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </section>
+      {% for group in groups %}
+        <section class="form-card" data-modal="group-units-{{ group.pk }}">
+          <div class="form-card-head"><div class="titles"><h3>توزيع الوحدات — {{ group.name }}</h3><p>حصص الوحدات المخصصة لهذه المجموعة داخل الحدث</p></div></div>
+          <div class="form-card-body">
+            <div class="detail-cols">
+              {% for allocation in group.unit_allocations.all %}
+                <div class="detail-item"><span>{{ allocation.target_unit.org_unit_name }}</span><div class="row-actions"><b>{{ allocation.allocated_count }} مقعد</b></div></div>
+              {% empty %}
+                <span class="meta">لم تُحدد وحدات مستهدفة لهذه المجموعة — عدّل المجموعة لتوزيع الحصص.</span>
+              {% endfor %}
+            </div>
+            <div class="field-hint">تُدار الحصص من نموذج تعديل المجموعة؛ عند تغييرها تُحدَّث طلبات الترشيح وتُرسل إشعارات للوحدات تلقائيًا.</div>
+          </div>
+        </section>
+      {% endfor %}
+      {% if item_permissions.group %}
+        <section class="form-card" data-modal="add-group" data-modal-wide><div class="form-card-head"><div class="titles"><h3>إضافة مجموعة تنفيذ</h3><p>حدد الموقع والسعة والفترة</p></div></div>
+          {% include 'training/_event_facts.html' %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add-group"><input type="hidden" name="tab" value="groups">
+            {% include 'training/partials/resource_form_body.html' with form=group_form modal=True %}
+          </form>
+        </section>
+      {% endif %}
+    </div>
+

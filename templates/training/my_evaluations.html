@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "award" %}</span>
+  <div class="titles">
+    <h3>استبياناتي</h3>
+    <p>استبيانات تقييم البرامج التدريبية المتاحة لك كمتدرب أو كمدير مباشر</p>
+  </div>
+  <div class="page-head-actions">
+    <a class="btn btn-ghost" href="{% url 'training:my_evaluations' %}">{% icon "refresh" %} تحديث</a>
+  </div>
+</div>
+
+<section class="ana-card mt-18">
+  <div class="ana-card-head">
+    <div><h3>الاستبيانات المتاحة</h3><p>استبيانات التقييم المرتبطة بالأحداث التي حضرتها فعليًا أو حضرها مرؤوسوك</p></div>
+    <div class="toolbar-actions">
+      <span class="badge info">{{ pending_count }} بانتظار الرد</span>
+      <span class="badge muted">{{ done_count }} تم الرد عليها</span>
+    </div>
+  </div>
+  <div class="dtable-wrap"><table class="dtable">
+    <thead>
+      <tr>
+        <th>الحدث</th>
+        <th>البرنامج</th>
+        <th>المجموعة</th>
+        <th>استبيان التقييم</th>
+        <th>النوع</th>
+        <th>متاح حتى</th>
+        <th>الحالة</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="cell-title"><b>{{ row.link.event.code }}</b><span class="cell-sub">{{ row.link.event.name }}</span></td>
+          <td>{{ row.link.event.program.name }}</td>
+          <td>{{ row.group.name|default:"—" }}</td>
+          <td>{{ row.link.template.name }}{% if row.link.audience == 'Manager' %}<span class="cell-sub">بدور المدير المباشر</span>{% endif %}</td>
+          <td>{{ row.link.template.get_type_display }}</td>
+          <td>{% if row.link.closes_at %}{{ row.link.closes_at|date:"d/m/Y H:i" }}{% else %}مفتوح{% endif %}</td>
+          <td>
+            {% if row.status == 'done' %}
+              <span class="badge ok">تم الرد</span>
+            {% elif row.status == 'closed' %}
+              <span class="badge muted">مغلق</span>
+            {% elif row.status == 'soon' %}
+              <span class="badge warn">لم يفتح بعد</span>
+            {% else %}
+              <span class="badge info">بانتظار الرد</span>
+            {% endif %}
+          </td>
+          <td class="cell-actions">
+            {% if row.can_respond %}
+              <a class="btn btn-primary btn-sm" href="{% url 'training:evaluate' row.link.template_id row.link.event_id %}{% if row.link.audience == 'Manager' %}?audience=Manager{% endif %}">
+                {% icon "award" %} تعبئة الاستبيان
+              </a>
+            {% elif row.responded %}
+              <span class="t-code">تم الإرسال</span>
+            {% else %}
+              <span class="t-code">—</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8">
+          <div class="empty">
+            <div class="e-ico">{% icon "award" %}</div>
+            <b>لا توجد استبيانات متاحة حاليًا</b>
+            <p>ستظهر هنا استبيانات التقييم المرتبطة بالأحداث التدريبية التي التحقت بها أو يشرف عليها مرؤوسوك.</p>
+          </div>
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

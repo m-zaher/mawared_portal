@@ -1,0 +1,153 @@
+{% load portal %}
+{# جسم نموذج عملية الحصر — مشترك بين الصفحة الكاملة ونافذة المودال #}
+{% if form.non_field_errors %}
+  <div class="alert alert-error">{% icon "alert" %}<span>{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</span></div>
+{% endif %}
+<div class="form-card-body form-grid">
+  {% for field in form.visible_fields %}
+    <div class="field{% if 'textarea' in field.field.widget.attrs.class %} full{% endif %}">
+      <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req">*</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="field-hint">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+    </div>
+  {% endfor %}
+</div>
+
+<div class="form-card-body">
+  <div class="form-card-head req-form-head"><div class="titles"><h3>طلبات الحصر</h3><p>كل طلب يحدد وحداته المستهدفة والوحدة المسؤولة عن اعتماده — عدّل المعلّق أو احذفه، وأضف طلبات جديدة</p></div></div>
+
+  {% if existing_requests %}
+    <div class="req-existing">
+      {% for row in existing_requests %}{% if not row.deletable %}
+        <div class="req-existing-row locked">
+          <div class="req-existing-info">
+            <b>{{ row.request.title|default:row.request.pk }}</b>
+            <span class="muted">{{ row.units_count }} وحدة · معتمد: {{ row.request.approver_org_unit_name }}</span>
+          </div>
+          <span class="req-status req-status-{{ row.request.status|lower }}">{{ row.display_status|default:row.request.get_status_display }}</span>
+          <span class="muted req-locked-hint">مقفل — {{ row.edit_blocker }}</span>
+        </div>
+      {% endif %}{% endfor %}
+    </div>
+  {% endif %}
+
+  <div id="req-blocks" data-req-start="{{ existing_requests|length }}">
+    {% for row in existing_requests %}{% if row.editable %}{% with req=row.request i=forloop.counter0 %}
+      <div class="req-block" data-req-block data-req-id="{{ req.pk }}">
+        <div class="req-block-head">
+          <b>طلب حصر <span class="req-num"></span> <span class="badge muted">حالي</span></b>
+          <button type="button" class="btn btn-ghost btn-sm req-remove">{% icon "close" %} حذف الطلب</button>
+        </div>
+        <div class="form-grid">
+          <input type="hidden" name="req_id_{{ i }}" value="{{ req.pk }}">
+          <div class="field"><label>عنوان الطلب (اختياري)</label><input class="input" name="req_title_{{ i }}" value="{{ req.title }}" maxlength="160" placeholder="مثال: طلب حصر الإدارات"></div>
+          <div class="field"><label class="field-check"><input type="checkbox" name="req_sub_{{ i }}"{% if row.include_sub %} checked{% endif %}> الوحدات المختارة تشمل التابعة</label></div>
+          <div class="field full"><label>الوحدات التنظيمية المستهدفة <span class="req">*</span></label>
+            <div class="org-picker" data-org-picker data-multiple="1" data-output="json" data-name="req_units_{{ i }}" data-value="{{ row.unit_codes_json }}" data-placeholder="اختيار الوحدات من الهيكل التنظيمي"></div>
+          </div>
+          <div class="field full"><label>الوحدة المسؤولة عن اعتماد الطلب <span class="req">*</span></label>
+            <div class="org-picker" data-org-picker data-name="req_approver_{{ i }}" data-value="{{ row.approver_json }}" data-placeholder="اختيار وحدة الاعتماد — يعتمد رئيسها الطلب كاملًا"></div>
+            <div class="field-hint">يعتمد رئيس هذه الوحدة طلب الحصر نيابة عن كل الوحدات المحددة فيه.</div>
+          </div>
+          <div class="field"><label>مدير الجهة المعتمدة (رقم الملف — اختياري)</label>
+            <input class="input" name="req_approver_manager_{{ i }}_file_number" maxlength="30" value="{{ req.approver_manager_file_number }}">
+            <input type="hidden" name="req_approver_manager_{{ i }}_name" value="{{ req.approver_manager_name }}">
+            <div class="field-hint">عند غياب مدير فعلي للوحدة المعتمدة — يُمنح الاعتماد لصاحب الرقم.</div>
+          </div>
+          <div class="field"><label>المسؤول عن إدخال الاحتياجات (اختياري)</label>
+            <input class="input" name="req_assignee_{{ i }}_file_number" maxlength="50">
+            <div class="field-hint">يُسند للموظف في الوحدات التي ليس لها مسؤول بعد.</div>
+          </div>
+        </div>
+      </div>
+    {% endwith %}{% endif %}{% endfor %}
+  </div>
+
+  <template id="req-template">
+    <div class="req-block" data-req-block>
+      <div class="req-block-head">
+        <b>طلب حصر <span class="req-num"></span></b>
+        <button type="button" class="btn btn-ghost btn-sm req-remove">{% icon "close" %} حذف الطلب</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>عنوان الطلب (اختياري)</label><input class="input" name="req_title___IDX__" maxlength="160" placeholder="مثال: طلب حصر الإدارات"></div>
+        <div class="field"><label class="field-check"><input type="checkbox" name="req_sub___IDX__" checked> الوحدات المختارة تشمل التابعة</label></div>
+        <div class="field full"><label>الوحدات التنظيمية المستهدفة <span class="req">*</span></label>
+          <div class="org-picker" data-org-picker data-multiple="1" data-output="json" data-name="req_units___IDX__" data-placeholder="اختيار الوحدات من الهيكل التنظيمي"></div>
+        </div>
+        <div class="field full"><label>الوحدة المسؤولة عن اعتماد الطلب <span class="req">*</span></label>
+          <div class="org-picker" data-org-picker data-name="req_approver___IDX__" data-placeholder="اختيار وحدة الاعتماد — يعتمد رئيسها الطلب كاملًا"></div>
+          <div class="field-hint">يعتمد رئيس هذه الوحدة طلب الحصر نيابة عن كل الوحدات المحددة فيه.</div>
+        </div>
+        <div class="field"><label>مدير الجهة المعتمدة (رقم الملف — اختياري)</label>
+          <input class="input" name="req_approver_manager___IDX___file_number" maxlength="30">
+          <input type="hidden" name="req_approver_manager___IDX___name">
+          <div class="field-hint">عند غياب مدير فعلي للوحدة المعتمدة — يُمنح الاعتماد لصاحب الرقم.</div>
+        </div>
+        <div class="field"><label>المسؤول عن إدخال الاحتياجات (اختياري)</label>
+          <input class="input" name="req_assignee___IDX___file_number" maxlength="50">
+          <div class="field-hint">يُسند للموظف في الوحدات التي ليس لها مسؤول بعد.</div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <div class="form-actions req-actions">
+    <button type="button" class="btn btn-ghost" id="req-add">{% icon "plus" %} إضافة طلب حصر</button>
+  </div>
+  <p class="field-hint">حذف طلب موجود يعلّمه بالحذف عند الحفظ — والطلبات المُرسلة أو المعتمدة تظهر مقفلة ولا يمكن تعديلها.</p>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var blocks = document.getElementById('req-blocks');
+  var tpl = document.getElementById('req-template');
+  var addBtn = document.getElementById('req-add');
+  var counter = parseInt(blocks.getAttribute('data-req-start') || '0', 10);
+  function renumber() {
+    blocks.querySelectorAll('[data-req-block]').forEach(function (b, i) {
+      var num = b.querySelector('.req-num');
+      if (num) { num.textContent = (i + 1); }
+    });
+  }
+  function bindRemove(block) {
+    var btn = block.querySelector('.req-remove');
+    var reqId = block.getAttribute('data-req-id');
+    btn.addEventListener('click', function () {
+      if (!reqId) { block.remove(); renumber(); return; }
+      // طلب موجود: تعليم للحذف بحقل req_del خفي بدل إزالة الكتلة فورًا
+      var marker = block.querySelector('input[name="req_del"]');
+      if (marker) { marker.remove(); block.classList.remove('req-block-deleted'); return; }
+      marker = document.createElement('input');
+      marker.type = 'hidden'; marker.name = 'req_del'; marker.value = reqId;
+      block.appendChild(marker);
+      block.classList.add('req-block-deleted');
+    });
+  }
+  function addBlock() {
+    var idx = counter++;
+    var frag = tpl.content.cloneNode(true);
+    var block = frag.querySelector('[data-req-block]');
+    // استبدال __IDX__ بفهرس الكتلة في أسماء الحقول و data-name للمنتقيات
+    // حتى تُرسل req_units_0 / req_approver_0 ... ويقرأها الخادم بشكل صحيح
+    block.querySelectorAll('[name], [data-name]').forEach(function (el) {
+      ['name', 'data-name'].forEach(function (attr) {
+        var v = el.getAttribute(attr);
+        if (v && v.indexOf('__IDX__') !== -1) {
+          el.setAttribute(attr, v.split('__IDX__').join(String(idx)));
+        }
+      });
+    });
+    blocks.appendChild(block);
+    bindRemove(block);
+    if (window.OrgPicker) { window.OrgPicker.refresh(block); }
+    renumber();
+  }
+  blocks.querySelectorAll('[data-req-block]').forEach(function (block) {
+    bindRemove(block);
+    if (window.OrgPicker) { window.OrgPicker.refresh(block); }
+  });
+  addBtn.addEventListener('click', addBlock);
+  renumber();
+})();
+</script>

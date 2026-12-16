@@ -1,0 +1,66 @@
+{% load portal %}
+  <div class="tab-panel">
+    <div class="kpi-grid compact">
+      <a class="kpi" href="?tab=groups">
+        <div class="k-top"><span class="k-ico">{% icon "building" %}</span><div><div class="k-lbl">المجموعات</div><div class="k-val">{{ groups|length }}</div></div></div>
+        <div class="k-foot"><span class="pill">السعة الإجمالية {{ event.total_capacity }} متدرب</span></div>
+      </a>
+      <a class="kpi" href="?tab=nominations">
+        <div class="k-top"><span class="k-ico">{% icon "usercheck" %}</span><div><div class="k-lbl">المشاركون المؤكدون</div><div class="k-val">{{ confirmed_count }}</div></div></div>
+        <div class="k-foot"><span class="pill">من المستهدف {{ event.target_count }}</span></div>
+      </a>
+      <a class="kpi" href="?tab=results&amp;section=results">
+        <div class="k-top"><span class="k-ico">{% icon "award" %}</span><div><div class="k-lbl">النتائج المسجلة</div><div class="k-val">{{ results_count }}</div></div></div>
+        <div class="k-foot"><span class="pill">الاختبارات {{ tests_count }}</span></div>
+      </a>
+      <a class="kpi" href="?tab=evaluations">
+        <div class="k-top"><span class="k-ico">{% icon "star" %}</span><div><div class="k-lbl">استبيانات التقييم</div><div class="k-val">{{ evaluation_links_count }}</div></div></div>
+        <div class="k-foot"><span class="pill">مرتبطات بالحدث</span></div>
+      </a>
+      <a class="kpi" href="?tab=costs">
+        <div class="k-top"><span class="k-ico">{% icon "wallet" %}</span><div><div class="k-lbl">التكلفة الفعلية</div><div class="k-val">{{ event.total_actual_cost|floatformat:0 }}</div></div></div>
+        <div class="k-foot"><span class="pill">التقديري {{ event.total_estimated_cost|floatformat:0 }}</span></div>
+      </a>
+    </div>
+
+    {% if next_step %}<div class="alert alert-info"><span>{{ next_step.0 }} · <a href="?tab={{ next_step.2 }}">{{ next_step.1 }}</a></span></div>{% endif %}
+    {% if show_readiness %}
+    <section class="ana-card">
+      <div class="ana-card-head">
+        <div><h3>ما يلزم استكماله</h3><p>بنود يجب استكمالها قبل بدء التنفيذ — تُحدَّث تلقائيًا من بيانات الحدث</p></div>
+        {% if readiness_pending %}<span class="badge warn">{{ readiness_pending|length }} بند يحتاج إجراء</span>{% else %}<span class="badge ok">كل البنود مكتملة</span>{% endif %}
+      </div>
+      <div class="event-checks">
+        {% for check in readiness_pending %}
+          <div class="event-check">
+            <span class="badge {% if check.state == 'warn' %}warn{% else %}danger{% endif %}">{% if check.state == 'warn' %}للمراجعة{% else %}ناقص{% endif %}</span>
+            <div><b>{{ check.label }}</b><span>{{ check.note }}</span></div>
+          </div>
+        {% empty %}
+          <div class="event-check">
+            <span class="badge ok">جاهز</span>
+            <div><b>لا توجد بنود معلّقة</b><span>بيانات الحدث مكتملة ويمكن بدء التنفيذ.</span></div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if readiness_done %}
+        <details class="check-done">
+          <summary>البنود المكتملة ({{ readiness_done|length }})</summary>
+          <div class="event-checks">
+            {% for check in readiness_done %}
+              <div class="event-check">
+                <span class="badge ok">مكتمل</span>
+                <div><b>{{ check.label }}</b><span>{{ check.note }}</span></div>
+              </div>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+      <div class="form-actions">
+        <a class="btn btn-primary" href="?tab=groups">{% icon "building" %} تجهيز التنفيذ</a>
+        <a class="btn btn-ghost" href="?tab=nominations">{% icon "usercheck" %} الترشيحات</a>
+        <a class="btn btn-ghost" href="?tab=operations">{% icon "monitor" %} متابعة التنفيذ</a>
+      </div>
+    </section>
+    {% endif %}
+  </div>

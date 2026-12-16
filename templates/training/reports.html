@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "chart" %}</span>
+  <div class="titles"><h3>تقارير التدريب</h3><p>كتالوج تقارير تفصيلية قابلة للتصفية والتصدير إلى Excel وPDF — {{ report_count }} تقريرًا</p></div>
+</div>
+
+<form method="get" class="report-filters">
+  <div class="field"><label for="report-search">ابحث عن تقرير</label>
+    <input id="report-search" class="input" name="q" value="{{ search }}" placeholder="اسم التقرير أو موضوعه">
+  </div>
+  <div class="report-filter-actions">
+    <button class="btn btn-primary" type="submit">{% icon "search" %} بحث</button>
+    {% if search %}<a class="btn btn-ghost" href="{% url 'training:reports' %}">كل التقارير</a>{% endif %}
+  </div>
+</form>
+
+{% for section in sections %}
+<div class="report-cat">
+  <h3>{{ section.name }}</h3>
+  <span class="badge muted">{{ section.reports|length }}</span>
+</div>
+<div class="home-grid">
+  {% for report in section.reports %}
+    <a class="ana-card" href="{{ report.url }}">
+      <div class="ana-card-head">
+        <div><h3>{{ report.title }}</h3><p>{{ report.description }}</p></div>
+        <span class="page-head-ico">{% icon report.icon %}</span>
+      </div>
+      <div class="ana-card-foot">
+        <span class="badge muted">{{ report.filter_count }} فلتر</span>
+        <span class="link-btn">فتح التقرير {% icon "chevronleft" %}</span>
+      </div>
+    </a>
+  {% endfor %}
+</div>
+{% empty %}
+<div class="empty"><b>لا توجد تقارير مطابقة</b><p>جرّب اسمًا آخر أو اعرض كل التقارير.</p></div>
+{% endfor %}
+{% endblock %}

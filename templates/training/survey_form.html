@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon|default:'clipboard' %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3>{% if page_subtitle %}<p>{{ page_subtitle }}</p>{% endif %}</div>
+  {% if back_url %}<a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>{% endif %}
+</div>
+
+
+<form method="post" enctype="multipart/form-data" class="form-card" novalidate>
+  {% csrf_token %}
+  {% include 'training/partials/survey_form_body.html' %}
+  <div class="form-card-body">
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% icon "check" %} حفظ</button>
+      <a class="btn btn-ghost" href="{{ back_url|default:'/' }}">إلغاء</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon page_icon %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  <a class="btn btn-ghost" href="{% url 'training:dashboard' %}">{% icon "chevronright" %} لوحة التدريب</a>
+</div>
+
+<div class="tabbar">
+  {% for tab in dataset_tabs %}
+    <a class="{% if dataset == tab.key %}on{% endif %}" href="?dataset={{ tab.key }}">{% icon "list" %} {{ tab.label }}</a>
+  {% endfor %}
+</div>
+
+<form method="get" class="form-card mt-18">
+  <input type="hidden" name="dataset" value="{{ dataset }}">
+  <div class="form-card-body form-grid">
+    <div class="field"><label for="records-from">من تاريخ</label><input class="input" type="date" id="records-from" name="from" value="{{ request.GET.from|default:'' }}"></div>
+    <div class="field"><label for="records-to">إلى تاريخ</label><input class="input" type="date" id="records-to" name="to" value="{{ request.GET.to|default:'' }}"></div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{% icon "filter" %} تطبيق النطاق الزمني</button>
+      <a class="btn btn-ghost" href="?dataset={{ dataset }}">مسح النطاق</a>
+    </div>
+  </div>
+</form>
+
+{% include 'partials/table.html' %}
+{% endblock %}

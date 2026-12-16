@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "filter" %}</span>
+  <div class="titles">
+    <h3>قوائم قيم الاحتياجات</h3>
+    <p>تعريف القيم التي تظهر في قوائم الاختيار عند تسجيل الاحتياجات — إدارة للنظام فقط</p>
+  </div>
+</div>
+
+<div data-modal-scope>
+  <section class="ana-card mt-18">
+    <div class="ana-card-head">
+      <div><h3>{{ set_label }}</h3><p>عناصر القائمة المستخدمة في قوائم الاختيار</p></div>
+      <button type="button" class="btn btn-primary btn-sm" data-modal-open="lookup-item">{% icon "plus" %} إضافة</button>
+    </div>
+    <div class="dtable-wrap">
+      <table class="dtable">
+        <thead><tr><th>الكود</th><th>الاسم</th><th>الترتيب</th><th></th></tr></thead>
+        <tbody>
+          {% for item in items %}
+            <tr>
+              <td><span class="badge muted">{{ item.code }}</span></td>
+              <td class="cell-title"><b>{{ item.name }}</b></td>
+              <td>{{ item.sort_order }}</td>
+              <td class="cell-actions">
+                <a class="btn btn-ghost btn-sm" href="?edit={{ item.pk }}" title="تعديل">{% icon "edit" %}</a>
+                <form method="post" class="inline-form" data-confirm="هل تريد حذف هذا العنصر نهائيًا؟">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="id" value="{{ item.pk }}">
+                  <button class="btn btn-danger btn-sm" type="submit" title="حذف">{% icon "trash" %}</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="muted ta-center">لا توجد عناصر في هذه القائمة — أضف أول عنصر من زر الإضافة.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="form-card mt-18" data-modal="lookup-item"{% if edit_item %} data-modal-autopen{% endif %}>
+    <div class="form-card-head">
+      <div class="titles">
+        <h3>{% if edit_item %}تعديل عنصر{% else %}إضافة عنصر جديد{% endif %}</h3>
+        <p>{{ set_label }}</p>
+      </div>
+    </div>
+    <form class="form-card-body form-grid" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save">
+      {% if edit_item %}<input type="hidden" name="id" value="{{ edit_item.pk }}">{% endif %}
+      <div class="field full">
+        <label for="lookup-name">الاسم <span class="req">*</span></label>
+        <input class="input" id="lookup-name" name="name" value="{{ edit_item.name|default:'' }}" required>
+      </div>
+      <div class="field">
+        <label for="lookup-order">ترتيب الظهور</label>
+        <input class="input" id="lookup-order" name="sort_order" type="number" min="0"
+          value="{{ edit_item.sort_order|default:0 }}">
+      </div>
+      <div class="form-card-foot full">
+        {% if edit_item %}<a class="btn btn-ghost" href="{% url 'training:needs_lookups' %}">إلغاء</a>{% endif %}
+        <button class="btn btn-primary" type="submit">{% icon "check" %} حفظ</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

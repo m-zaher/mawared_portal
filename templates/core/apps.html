@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<div class="apa-intro">
+  {% include 'partials/breadcrumbs.html' %}
+  <div class="apa-intro-main">
+    <span class="apa-intro-ico">{% icon "grid" %}</span>
+    <div>
+      <h2>مركز التطبيقات</h2>
+      <p>اختر التطبيق الذي تريد الدخول إليه.</p>
+    </div>
+  </div>
+  <div class="apa-intro-side">
+    <div class="apa-mini"><b>{{ available_count }}</b><span>متاح الآن</span></div>
+    <div class="apa-mini"><b>{{ soon_count }}</b><span>قريبًا</span></div>
+  </div>
+</div>
+
+<form class="apa-toolbar" method="get" action="{% url 'core:apps' %}">
+  <label class="apa-search" for="app-search">
+    {% icon "search" %}
+    <input id="app-search" type="search" name="q" value="{{ query }}" placeholder="ابحث عن تطبيق...">
+  </label>
+  <button type="submit" class="btn btn-primary">بحث</button>
+  <span class="apa-result">{% if query %}{{ apps|length }} نتيجة{% endif %}</span>
+</form>
+
+<div class="apa-grid">
+  {% for app in apps %}
+    {% if app.status == 'available' and app.url %}
+      <a class="apa-card live" href="{{ app.url }}">
+    {% else %}
+      <button type="button" class="apa-card" disabled>
+    {% endif %}
+        <div class="apa-card-top">
+          <span class="apa-card-ico">{% icon app.icon %}</span>
+          <span class="apa-badge {% if app.status == 'available' %}live{% else %}soon{% endif %}">{% if app.status == 'available' %}متاح{% else %}قريبًا{% endif %}</span>
+        </div>
+        <h3>{{ app.name_ar }}</h3>
+        <span class="apa-card-en">{{ app.name_en }}</span>
+        <p>{{ app.description }}</p>
+        <div class="apa-card-foot">
+          <span class="apa-card-unit">{% icon "building" %} {{ app.unit_name }}</span>
+          {% if app.status == 'available' and app.url %}
+            <span class="apa-go">دخول {% icon "chevronleft" %}</span>
+          {% else %}
+            <span class="apa-soon-note">{% icon "clock" %} غير مفعّل</span>
+          {% endif %}
+        </div>
+    {% if app.status == 'available' and app.url %}</a>{% else %}</button>{% endif %}
+  {% empty %}
+    <div class="apa-empty">
+      <span>{% icon "search" %}</span><h3>لا توجد تطبيقات مطابقة</h3><p>جرّب البحث باسم أو وصف مختلف.</p>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

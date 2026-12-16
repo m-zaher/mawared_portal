@@ -1,0 +1,109 @@
+{% load portal l10n %}
+<div class="tab-panel" data-modal-scope>
+  <section class="ana-card">
+    <div class="ana-card-head">
+      <div>
+        <h3>حضور المتدربين</h3>
+        {% if attendance_lock %}
+          <p>الحضور للعرض فقط. عالج سبب القفل الموضح أدناه للعودة إلى التسجيل.</p>
+        {% else %}
+          <p>اختر اليوم وسجّل الحضور؛ تُحتسب الساعات في النسب فور الحفظ.</p>
+        {% endif %}
+      </div>
+      {% if day %}<span class="badge {% if recorded_count %}ok{% else %}muted{% endif %}">{% if recorded_count %}مسجّل{% else %}لم يبدأ التسجيل{% endif %}</span>{% endif %}
+    </div>
+    {% if days %}
+    <div class="dtoolbar attendance-toolbar">
+      <form method="get" class="attendance-day-picker">
+        <input type="hidden" name="tab" value="attendance">
+        {% if from_url %}<input type="hidden" name="from" value="{{ from_url }}">{% endif %}
+        <label class="inline-field" for="ws-day"><span>اليوم التدريبي</span>
+          <select class="select" id="ws-day" name="day" data-auto-submit>
+            {% for item in days %}<option value="{{ item.pk }}"{% if day.pk == item.pk %} selected{% endif %}>{{ item.date|date:"l d/m/Y" }} — {{ item.sheet_label }}</option>{% endfor %}
+          </select>
+        </label>
+        <noscript><button class="btn btn-ghost btn-sm" type="submit">عرض</button></noscript>
+      </form>
+      {% if can_edit_attendance and day and roster_count %}
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-modal-open="attendance-bulk">{% icon "edit" %} {% if recorded_count %}تعديل حضور اليوم{% else %}تسجيل حضور اليوم{% endif %}</button>
+      </div>
+      {% endif %}
+    </div>
+    {% if attendance_lock %}<div class="alert alert-warning attendance-lock" role="status">
+      {% icon "alert" %}<span>{{ attendance_lock }}</span>
+      {% if attendance_lock_links %}<span class="attendance-lock-links">
+        <a class="btn btn-ghost btn-sm" href="?tab=results">{% icon "scale" %} النتائج</a>
+        <a class="btn btn-ghost btn-sm" href="?tab=certificates">{% icon "award" %} الشهادات</a>
+      </span>{% endif %}
+    </div>{% endif %}
+    {% if day %}
+    <div class="attendance-status-line">
+      <span class="pill">سُجّل {{ recorded_count }} من {{ roster_count }} متدرب</span>
+      {% if att_counts.Present %}<span class="badge ok">حاضر {{ att_counts.Present }}</span>{% endif %}
+      {% if att_counts.Partial %}<span class="badge warn">جزئي {{ att_counts.Partial }}</span>{% endif %}
+      {% if att_counts.Absent %}<span class="badge danger">غائب {{ att_counts.Absent }}</span>{% endif %}
+      {% if att_counts.Apology %}<span class="badge muted">معتذر {{ att_counts.Apology }}</span>{% endif %}
+      {% if missing_count %}<span class="badge warn">{{ missing_count }} بانتظار التسجيل</span>{% endif %}
+      <span class="muted">ساعات اليوم: <b>{{ day_hours|floatformat:2 }}</b> · النسبة تُحتسب من الحضور المسجّل مباشرة</span>
+    </div>
+    {% if zero_hour_count and not attendance_lock %}<div class="alert alert-warning attendance-lock" role="status">
+      {% icon "alert" %}<span>{{ zero_hour_count }} من السجلات بحالة حضور دون ساعات محتسبة.</span>
+    </div>{% endif %}
+    {% include 'training/_event_toolbar.html' with tab='attendance' placeholder='ابحث باسم المتدرب أو رقمه...' export_table='attendance' export_day=day.pk %}
+    <div class="dtable-wrap" data-dt-table data-dt-local><table class="dtable attendance-roster" id="attendance-roster">
+      <thead><tr><th>المتدرب</th><th>الوحدة</th><th>حالة اليوم</th><th class="n">الحضور والانصراف</th><th class="n">ساعات اليوم</th><th class="n">الإجمالي المسجّل</th>{% if can_edit_attendance %}<th>الإجراء</th>{% endif %}</tr></thead>
+      <tbody>{% for row in attendance_rows %}<tr>
+        <td class="cell-title">{{ row.nomination.employee_name }}<span class="cell-sub">{{ row.nomination.employee_file_number }}</span></td>
+        <td>{{ row.nomination.org_unit_name|default:"—" }}</td>
+        <td>{% if row.record %}<span class="badge {% if row.record.status == 'Present' %}ok{% elif row.record.status == 'Absent' %}danger{% else %}warn{% endif %}">{{ row.record.get_status_display }}</span>{% else %}<span class="badge muted">لم يُسجّل</span>{% endif %}{% if row.record.notes %}<span class="cell-sub">{{ row.record.notes }}</span>{% endif %}</td>
+        <td class="n"><span dir="ltr">{{ row.record.check_in|time:"H:i"|default:"—" }} – {{ row.record.check_out|time:"H:i"|default:"—" }}</span></td>
+        <td class="n">{% if row.record %}{{ row.record.actual_hours|floatformat:2 }}{% if row.record.status == 'Present' and row.record.actual_hours == day_hours %}<span class="cell-sub">يوم كامل</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="n">{% if row.total %}<b>{{ row.total.hours|floatformat:2 }} س</b><span class="cell-sub">{{ row.total.percent|floatformat:0 }}% · حضور {{ row.total.present_days }} · غياب {{ row.total.absent_days }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        {% if can_edit_attendance %}<td class="cell-actions"><div class="row-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-modal-open="attendance-person" data-modal-preset="{{ row.preset }}">{% icon "edit" %} {% if row.record %}تعديل{% else %}تسجيل{% endif %}</button>
+          {% if row.record %}<form method="post" action="{% url 'training:attendance' group.pk %}" data-confirm="إلغاء تسجيل هذا المتدرب لليوم المحدد؟ سيعود إلى حالة لم يُسجّل، ولن يُحذف الترشيح.">{% csrf_token %}
+            <input type="hidden" name="day" value="{{ day.pk }}"><input type="hidden" name="nomination" value="{{ row.nomination.pk }}"><input type="hidden" name="action" value="delete-record"><input type="hidden" name="sheet_version" value="{{ sheet_version }}"><input type="hidden" name="next" value="{{ attendance_return }}">
+            <button class="icon-btn sm danger" type="submit" title="إلغاء تسجيل حضور اليوم" aria-label="إلغاء تسجيل {{ row.nomination.employee_name }}">{% icon "trash" %}</button>
+          </form>{% endif %}
+        </div></td>{% endif %}
+      </tr>{% empty %}<tr><td colspan="{% if can_edit_attendance %}7{% else %}6{% endif %}" class="ta-center"><div class="empty"><b>لا يوجد متدربون مؤكدون</b><p>أكمل تأكيد الترشيحات لهذه المجموعة قبل تسجيل الحضور.</p></div></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="alert alert-warning">اختر يومًا صحيحًا من أيام المجموعة.</div>{% endif %}
+    {% else %}<div class="empty"><b>لا توجد أيام تدريبية</b><p>أضف الأيام والجلسات قبل تسجيل الحضور.</p><a class="btn btn-ghost" href="{% url 'training:event_detail' event.pk %}?tab=schedule">الجدول الزمني</a></div>{% endif %}
+  </section>
+
+  {% if can_edit_attendance and day and roster_count %}
+  <section class="form-card" data-modal="attendance-person"{% if attendance_error_modal == 'attendance-person' %} data-modal-autopen{% endif %}>
+    <div class="form-card-head"><div class="titles"><h3>تسجيل حضور متدرب</h3><p>{{ day.date|date:"l d/m/Y" }} · {{ group.name }}</p></div></div>
+    <form class="form-card-body form-grid" method="post" action="{% url 'training:attendance' group.pk %}">{% csrf_token %}
+      <input type="hidden" name="day" value="{{ day.pk }}"><input type="hidden" name="nomination" value="{{ attendance_person_values.nomination }}"><input type="hidden" name="action" value="save-record"><input type="hidden" name="sheet_version" value="{{ sheet_version }}"><input type="hidden" name="next" value="{{ attendance_return }}">
+      {% if attendance_error_modal == 'attendance-person' %}<div class="alert alert-danger field full" role="alert">{{ attendance_error }}</div>{% endif %}
+      <div class="field full"><label for="attendance-employee">المتدرب</label><input id="attendance-employee" class="input" name="employee" readonly value="{{ attendance_person_values.employee }}"></div>
+      <div class="field full"><label for="attendance-status">حالة اليوم</label><select class="select" id="attendance-status" name="status" required><option value="">اختر الحالة</option>{% for value, label in attendance_statuses %}<option value="{{ value }}"{% if attendance_person_values.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="attendance-in">وقت الحضور</label><input class="input" id="attendance-in" type="time" name="check_in" value="{{ attendance_person_values.check_in }}"></div>
+      <div class="field"><label for="attendance-out">وقت الانصراف</label><input class="input" id="attendance-out" type="time" name="check_out" value="{{ attendance_person_values.check_out }}"></div>
+      <p class="field full muted">الحاضر يُحتسب بساعات اليوم كاملة تلقائيًا ({{ day_hours|floatformat:2 }} س). الحضور الجزئي يُحتسب بوقتي الحضور والانصراف فقط. الغياب والاعتذار لا يُحتسبان ساعات.</p>
+      <div class="field full"><label for="attendance-notes">ملاحظات</label><input class="input" id="attendance-notes" name="notes" maxlength="300" value="{{ attendance_person_values.notes }}"></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الحضور</button></div>
+    </form>
+  </section>
+
+  <section class="form-card" data-modal="attendance-bulk" data-modal-wide{% if attendance_error_modal == 'attendance-bulk' %} data-modal-autopen{% endif %}>
+    <div class="form-card-head"><div class="titles"><h3>تسجيل حضور اليوم</h3><p>{{ day.date|date:"l d/m/Y" }} · احفظ الحالات؛ تُحتسب الساعات في النسب فور الحفظ</p></div></div>
+    <form class="form-card-body" method="post" action="{% url 'training:attendance' group.pk %}">{% csrf_token %}
+      <input type="hidden" name="day" value="{{ day.pk }}"><input type="hidden" name="action" value="save"><input type="hidden" name="sheet_version" value="{{ sheet_version }}"><input type="hidden" name="next" value="{{ attendance_return }}">
+      {% if attendance_error_modal == 'attendance-bulk' %}<div class="alert alert-danger" role="alert">{{ attendance_error }}</div>{% endif %}
+      <div class="dtoolbar"><button type="button" class="btn btn-ghost btn-sm" data-attendance-fill="Present">تحديد غير المسجّلين: حاضر</button><span class="muted">سجّل حالة كل متدرب دفعة واحدة — زر «تسجيل» بجانب كل اسم في الجدول لتعديل فردي · ساعات اليوم {{ day_hours|floatformat:2 }}</span></div>
+      <div class="dtable-wrap"><table class="dtable attendance-editor"><thead><tr><th>المتدرب</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>ملاحظات</th></tr></thead><tbody>
+        {% for row in attendance_rows %}<tr><td class="cell-title">{{ row.nomination.employee_name }}<span class="cell-sub">{{ row.nomination.employee_file_number }}</span></td>
+          <td><select class="select" name="nom_{{ row.nomination.pk }}_status" aria-label="حالة {{ row.nomination.employee_name }}"><option value="">لم يُسجّل</option>{% for value, label in attendance_statuses %}<option value="{{ value }}"{% if row.values.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+          <td><input class="input" type="time" name="nom_{{ row.nomination.pk }}_check_in" value="{{ row.values.check_in }}" aria-label="وقت حضور {{ row.nomination.employee_name }}"></td>
+          <td><input class="input" type="time" name="nom_{{ row.nomination.pk }}_check_out" value="{{ row.values.check_out }}" aria-label="وقت انصراف {{ row.nomination.employee_name }}"></td>
+          <td><input class="input" name="nom_{{ row.nomination.pk }}_notes" value="{{ row.values.notes }}" maxlength="300" aria-label="ملاحظات {{ row.nomination.employee_name }}"></td></tr>{% endfor %}
+      </tbody></table></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ الحضور</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>

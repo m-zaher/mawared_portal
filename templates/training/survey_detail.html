@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "clipboard" %}</span>
+  <div class="titles">
+    <h3>{{ cycle.name }}</h3>
+    <p>{{ cycle.code }} · سنة {{ cycle.target_year }} · {{ cycle.get_status_display }}</p>
+  </div>
+  {% if can_manage %}
+    <details class="actions-menu" name="survey-cycle-actions">
+      <summary class="btn btn-ghost btn-sm">{% icon "menu" %} إجراءات الحصر</summary>
+      <div class="actions-menu-list">
+        {% if cycle.status == 'Open' %}
+          <form method="post" data-confirm="سيتم إغلاق الحصر ومنع إضافة طلبات جديدة. متابعة؟">{% csrf_token %}
+            <input type="hidden" name="action" value="close">
+            <button class="actions-menu-item" type="submit"{% if not can_close_cycle %} disabled title="أكمل الطلبات أولًا"{% endif %}>{% icon "ban" %} إغلاق الحصر</button>
+          </form>
+          {% if pending_units_count %}
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="remind">
+              <button class="actions-menu-item" type="submit">{% icon "bell" %} تذكير الوحدات</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <form method="post">{% csrf_token %}
+            <input type="hidden" name="action" value="open">
+            <button class="actions-menu-item" type="submit">
+              {% if cycle.status == 'Closed' %}{% icon "refresh" %} إعادة فتح الحصر{% else %}{% icon "check" %} فتح الحصر{% endif %}
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </details>
+  {% endif %}
+</div>
+
+
+<div class="meta-strip">
+  <span>{% icon "calendar" %} الفترة <b>{{ cycle.start_date|date:"d/m/Y" }} — {{ cycle.end_date|date:"d/m/Y" }}</b></span>
+  <span>{% icon "clipboard" %} الاحتياجات المسجلة <b>{{ needs_count }}</b></span>
+  <span>{% icon "layers" %} نطاق الحصر <b>{{ requests|length }} {{ requests|length|pluralize:"طلب,طلبات" }}</b> تشمل <b>{{ units_count }} {{ units_count|pluralize:"وحدة,وحدات" }}</b></span>
+</div>
+
+{% if cycle.instructions %}
+  <div class="alert alert-info mt-18">
+    {% icon "file" %}
+    <span><b>تعليمات الحصر:</b> <span class="pre-line">{{ cycle.instructions }}</span></span>
+  </div>
+{% endif %}
+
+<section class="ana-card mt-18 survey-workbench">
+  <div class="ana-card-head">
+    <h3>طلبات الحصر والوحدات</h3>
+    {% if can_add_request %}
+      <button type="button" class="btn btn-primary btn-sm" data-modal-open="add-request">{% icon "plus" %} إضافة طلب حصر</button>
+    {% endif %}
+  </div>
+  <div class="survey-table-body">{% include 'partials/table.html' %}</div>
+</section>
+
+{% if can_add_request %}
+  <section class="form-card mt-18" data-modal="add-request">
+    <div class="form-card-head"><div class="titles"><h3>إضافة طلب حصر</h3><p>كل طلب يجمع وحدات ويحدد وحدة معتمدة يعتمد الطلب كاملًا نيابة عنها</p></div></div>
+    <form class="form-card-body form-grid" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-request">
+      <div class="field"><label>عنوان الطلب (اختياري)</label><input class="input" name="req_title" maxlength="160" placeholder="مثال: طلب حصر الإدارات"></div>
+      <div class="field"><label class="field-check"><input type="checkbox" name="req_sub" checked> الوحدات المختارة تشمل التابعة</label></div>
+      <div class="field full"><label>الوحدات التنظيمية المستهدفة <span class="req">*</span></label>
+        <div class="org-picker" data-org-picker data-multiple="1" data-output="json" data-name="req_units" data-placeholder="اختيار الوحدات من الهيكل التنظيمي"></div>
+      </div>
+      <div class="field full"><label>الوحدة المسؤولة عن اعتماد الطلب <span class="req">*</span></label>
+        <div class="org-picker" data-org-picker data-name="req_approver" data-placeholder="اختيار وحدة الاعتماد — يعتمد رئيسها الطلب كاملًا"></div>
+        <div class="field-hint">يعتمد رئيس هذه الوحدة طلب الحصر نيابة عن كل الوحدات المحددة فيه.</div>
+      </div>
+      <div class="field"><label>مدير الجهة المعتمدة (رقم الملف — اختياري)</label>
+        <input class="input" name="req_approver_manager_file_number" maxlength="30">
+        <input type="hidden" name="req_approver_manager_name">
+        <div class="field-hint">عند غياب مدير فعلي للوحدة المعتمدة — يُمنح الاعتماد لصاحب الرقم.</div>
+      </div>
+      <div class="field"><label>المسؤول عن إدخال الاحتياجات (اختياري)</label>
+        <input class="input" name="req_assignee_file_number" maxlength="50">
+        <div class="field-hint">يُسند للموظف في الوحدات التي ليس لها مسؤول بعد — ويمكن تغييره لاحقًا من جدول الوحدات.</div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إنشاء طلب الحصر</button></div>
+    </form>
+  </section>
+{% endif %}
+
+{% if can_manage %}
+  {% for row in requests %}{% if row.editable %}{% with req=row.request %}
+    <section class="form-card" data-modal="req-edit-{{ req.pk }}">
+      <div class="form-card-head"><div class="titles"><h3>تعديل طلب الحصر</h3><p>{{ req.title|default:req.pk }} — لا يمكن التعديل بعد بدء إدخال الوحدات أو إرسال الطلب</p></div></div>
+      <form class="form-card-body form-grid" method="post" data-confirm="سيتم تحديث بيانات طلب الحصر ووحداته. متابعة؟">{% csrf_token %}
+        <input type="hidden" name="action" value="edit-request"><input type="hidden" name="req" value="{{ req.pk }}">
+        <div class="field"><label>عنوان الطلب (اختياري)</label><input class="input" name="req_title" value="{{ req.title }}" maxlength="160" placeholder="مثال: طلب حصر الإدارات"></div>
+        <div class="field"><label class="field-check"><input type="checkbox" name="req_sub"{% if row.include_sub %} checked{% endif %}> الوحدات المختارة تشمل التابعة</label></div>
+        <div class="field full"><label>الوحدات التنظيمية المستهدفة <span class="req">*</span></label>
+          <div class="org-picker" data-org-picker data-multiple="1" data-output="json" data-name="req_units" data-value="{{ row.unit_codes_json }}" data-placeholder="اختيار الوحدات من الهيكل التنظيمي"></div>
+        </div>
+        <div class="field full"><label>الوحدة المسؤولة عن اعتماد الطلب <span class="req">*</span></label>
+          <div class="org-picker" data-org-picker data-name="req_approver" data-value="{{ row.approver_json }}" data-placeholder="اختيار وحدة الاعتماد — يعتمد رئيسها الطلب كاملًا"></div>
+          <div class="field-hint">يعتمد رئيس هذه الوحدة طلب الحصر نيابة عن كل الوحدات المحددة فيه.</div>
+        </div>
+        <div class="field"><label>مدير الجهة المعتمدة (رقم الملف — اختياري)</label>
+          <input class="input" name="req_approver_manager_file_number" maxlength="30" value="{{ req.approver_manager_file_number }}">
+          <input type="hidden" name="req_approver_manager_name" value="{{ req.approver_manager_name }}">
+          <div class="field-hint">عند غياب مدير فعلي للوحدة المعتمدة — يُمنح الاعتماد لصاحب الرقم.</div>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} حفظ التعديلات</button></div>
+      </form>
+    </section>
+  {% endwith %}{% endif %}{% endfor %}
+{% endif %}
+
+{% for row in requests %}{% if row.can_review %}{% with req=row.request %}
+  <section class="form-card" data-modal="req-return-{{ req.pk }}">
+    <div class="form-card-head"><div class="titles"><h3>إرجاع طلب الحصر</h3><p>{{ req.title|default:req.pk }} — يُشعر مقدمو الوحدات بالسبب</p></div></div>
+    <form class="form-card-body" method="post">{% csrf_token %}<input type="hidden" name="action" value="return-request"><input type="hidden" name="req" value="{{ req.pk }}">
+      <div class="field"><label>سبب الإرجاع</label><input class="input" name="note" required maxlength="1000"></div>
+      <div class="form-actions"><button class="btn btn-gold" type="submit" data-confirm="سيتم إرجاع طلب الحصر إلى الوحدات مع السبب المدخل. متابعة؟">{% icon "refresh" %} إرجاع الطلب</button></div>
+    </form>
+  </section>
+{% endwith %}{% endif %}{% endfor %}
+
+{% for unit in units %}{% if unit.can_delegate %}
+  <section class="form-card" data-modal="assign-{{ unit.pk }}">
+    <div class="form-card-head"><div class="titles"><h3>إدارة وحدة — {{ unit.org_unit_name }}</h3><p>المسؤول يسجّل الاحتياجات ويستلم إشعاراتها — ومدير الوحدة يعتمد طلبها — اترك أي حقل فارغًا لإزالته</p></div></div>
+    <form class="form-card-body form-grid" method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="assign-unit"><input type="hidden" name="unit" value="{{ unit.pk }}">
+      <div class="field"><label>المسؤول عن إدخال الاحتياجات</label>
+        <input class="input" name="assignee_file_number" maxlength="50" value="{{ unit.assignee_file }}">
+        <input type="hidden" name="assignee_name" value="{{ unit.assignee_name }}">
+        <div class="field-hint">ابحث في SAP بالاسم أو الرقم الوظيفي — يجب أن يكون للموظف حساب مستخدم نشط.</div>
+      </div>
+      <div class="field"><label>مدير الوحدة (رقم الملف)</label>
+        <input class="input" name="manager_file_number" maxlength="30" value="{{ unit.manager_file_number }}">
+        <input type="hidden" name="manager_name" value="{{ unit.manager_name }}">
+        <div class="field-hint">يُستخدم عند غياب مدير فعلي في الهيكل التنظيمي — يُمنح صلاحية اعتماد احتياجات الوحدة لصاحب الرقم.</div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "usercheck" %} حفظ</button></div>
+    </form>
+  </section>
+  <section class="form-card" data-modal="delegate-{{ unit.pk }}">
+    <div class="form-card-head"><div class="titles"><h3>تفويض إدخال الاحتياجات — {{ unit.org_unit_name }}</h3><p>المفوض يستطيع تسجيل احتياجات هذه الوحدة في هذه العملية</p></div></div>
+    <div class="form-card-body">
+      {% for d in unit.delegations.all %}
+        <div class="req-existing-row">
+          <b>{{ d.full_name|default:d.username }}</b>
+          <form method="post" class="delegate-remove" data-confirm="هل تريد سحب هذا التفويض؟">{% csrf_token %}<input type="hidden" name="action" value="remove-delegate"><input type="hidden" name="unit" value="{{ unit.pk }}"><input type="hidden" name="delegation" value="{{ d.pk }}"><button class="btn btn-ghost btn-sm" type="submit">سحب التفويض</button></form>
+        </div>
+      {% empty %}<p class="muted">لا يوجد مفوضون على هذه الوحدة.</p>{% endfor %}
+      <form class="form-grid delegate-add" method="post">{% csrf_token %}<input type="hidden" name="action" value="add-delegate"><input type="hidden" name="unit" value="{{ unit.pk }}">
+        <div class="field"><label>الموظف المفوض</label>
+          <input class="input" name="delegate_file_number" maxlength="50">
+          <input type="hidden" name="delegate_name">
+          <div class="field-hint">ابحث في SAP بالاسم أو الرقم الوظيفي — يجب أن يكون للموظف حساب مستخدم نشط.</div>
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "plus" %} إضافة تفويض</button></div>
+      </form>
+    </div>
+  </section>
+{% endif %}{% endfor %}
+
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head hallcal-page">
+  <span class="page-head-ico">{% icon "door" %}</span>
+  <div class="titles"><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
+  <div class="page-head-actions no-print">
+    <div class="btn-group">
+      <a class="btn btn-ghost btn-sm" href="?month={{ prev_month }}{% if selected_center %}&amp;center={{ selected_center }}{% endif %}">{% icon "chevronright" %} السابق</a>
+      {% if not is_current_month %}<a class="btn btn-ghost btn-sm" href="?month={{ month_param }}{% if selected_center %}&amp;center={{ selected_center }}{% endif %}">الشهر الحالي</a>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="?month={{ next_month }}{% if selected_center %}&amp;center={{ selected_center }}{% endif %}">التالي {% icon "chevronleft" %}</a>
+    </div>
+  </div>
+</div>
+
+<form class="report-filters no-print" method="get" action="{{ request.path }}">
+  <div class="field">
+    <label for="hs-month">الشهر</label>
+    <input class="input" id="hs-month" type="month" name="month" value="{{ month_param }}">
+  </div>
+  <div class="field">
+    <label for="hs-center">المركز</label>
+    <select class="select" id="hs-center" name="center">
+      <option value="">كل المراكز</option>
+      {% for center in centers %}<option value="{{ center.pk }}" {% if selected_center == center.pk|stringformat:'s' %}selected{% endif %}>{{ center.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="report-filter-actions">
+    <button class="btn btn-primary" type="submit">{% icon "search" %} تطبيق</button>
+    <a class="btn btn-ghost" href="{{ request.path }}">{% icon "close" %} مسح</a>
+  </div>
+</form>
+
+<div class="report-summary no-print">
+  <span class="badge ok">{{ bookings_count }} حجز</span>
+  <span class="badge muted">الشهر: {{ month_label }}</span>
+  <span class="badge muted">المركز: {{ center_label }}</span>
+  <span class="grow"></span>
+  <a class="btn btn-ghost btn-sm" href="{{ export_urls.csv }}">{% icon "download" %} CSV</a>
+  <a class="btn btn-ghost btn-sm" href="{{ export_urls.xlsx }}">{% icon "download" %} Excel</a>
+  <a class="btn btn-ghost btn-sm" href="{{ export_urls.pdf }}" target="_blank" rel="noopener">{% icon "print" %} طباعة / PDF</a>
+</div>
+
+<section class="ana-card">
+  <div class="ana-card-head">
+    <div><h3>حجوزات {{ month_label }}</h3><p>كل خانة تعرض المجموعات التي لها جلسات في هذا اليوم بقاعة الحدث. اضغط على الحجز لفتح جدوله.</p></div>
+  </div>
+  <div class="dtable-wrap hall-cal-wrap">
+    <table class="dtable hall-cal">
+      <thead>
+        <tr>
+          <th class="hall-col">القاعة</th>
+          {% for col in day_cols %}
+            <th class="{% if col.today %}is-today{% endif %}{% if col.weekend %} is-weekend{% endif %}"><span class="cal-dow">{{ col.label }}</span><b>{{ col.day }}</b></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td class="hall-col"><b>{{ row.hall.name }}</b><span class="cell-sub">{{ row.hall.center.name }} · سعة {{ row.hall.capacity }}</span></td>
+            {% for cell in row.cells %}
+              <td class="cal-cell{% if cell.is_today %} is-today{% endif %}{% if cell.is_weekend %} is-weekend{% endif %}">
+                {% for booking in cell.bookings %}
+                  <a class="hall-book" href="{{ booking.url }}" title="{{ booking.event_name }} — {{ booking.group }}">
+                    <b>{{ booking.group }}</b>
+                    <span>{{ booking.event_code }}{% if booking.times %} · {{ booking.times }}{% endif %}</span>
+                  </a>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="{{ day_cols|length|add:1 }}" class="muted ta-center">لا توجد قاعات مسجلة.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

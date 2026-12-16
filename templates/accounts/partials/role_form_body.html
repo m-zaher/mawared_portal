@@ -1,0 +1,44 @@
+{% load portal %}
+{# جسم نموذج الدور — مشترك بين الصفحة الكاملة ونافذة المودال #}
+{% csrf_token %}
+
+{% if form.non_field_errors %}
+  <div class="alert alert-error">
+    {% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
+  </div>
+{% endif %}
+
+<div class="form-grid">
+  <div class="field">
+    <label for="{{ form.code.id_for_label }}">{{ form.code.label }}<span class="req">*</span></label>
+    {{ form.code }}
+    {% for error in form.code.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.name.id_for_label }}">{{ form.name.label }}<span class="req">*</span></label>
+    {{ form.name }}
+    {% for error in form.name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field full">
+    <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+    {{ form.description }}
+    {% for error in form.description.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.scope.id_for_label }}">{{ form.scope.label }}</label>
+    {{ form.scope }}
+    {% for error in form.scope.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+</div>
+
+<div class="field full">
+  <label>{{ form.capabilities.label }}</label>
+  <div class="checks">{{ form.capabilities }}</div>
+  {% for error in form.capabilities.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+</div>
+
+<div class="field full">
+  <label>{{ form.modules.label }}</label>
+  <div class="checks">{{ form.modules }}</div>
+  {% for error in form.modules.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+</div>

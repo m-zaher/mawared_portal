@@ -1,0 +1,34 @@
+{% load portal %}
+{# جسم نموذج الطلب — مشترك بين الصفحة الكاملة ونافذة المودال #}
+{% csrf_token %}
+
+{% if form.non_field_errors %}
+  <div class="alert alert-error">
+    {% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
+  </div>
+{% endif %}
+
+<div class="form-grid">
+  <div class="field">
+    <label for="{{ form.request_type.id_for_label }}">{{ form.request_type.label }}<span class="req">*</span></label>
+    {{ form.request_type }}
+    {% for error in form.request_type.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.priority.id_for_label }}">{{ form.priority.label }}<span class="req">*</span></label>
+    {{ form.priority }}
+    {% for error in form.priority.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field full">
+    <label for="{{ form.subject.id_for_label }}">{{ form.subject.label }}<span class="req">*</span></label>
+    {{ form.subject }}
+    {% if form.subject.help_text %}<span class="hint">{{ form.subject.help_text }}</span>{% endif %}
+    {% for error in form.subject.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field full">
+    <label for="{{ form.details.id_for_label }}">{{ form.details.label }}<span class="req">*</span></label>
+    {{ form.details }}
+    {% if form.details.help_text %}<span class="hint">{{ form.details.help_text }}</span>{% endif %}
+    {% for error in form.details.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+</div>

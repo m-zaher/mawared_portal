@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% load portal %}
+{% block content %}
+<div class="page-head">
+  <span class="page-head-ico">{% icon "usercheck" %}</span>
+  <div class="titles"><h3>اعتذار عن ترشيح</h3><p>{{ nomination.event.code }} · {{ nomination.event.name }} · {{ nomination.group.name }}</p></div>
+  <a class="btn btn-ghost" href="{{ back_url }}">{% icon "chevronright" %} رجوع</a>
+</div>
+
+<section class="form-card mt-18">
+  <div class="form-card-head"><div class="titles"><h3>بيانات الترشيح</h3><p>{{ nomination.event.program.name }}</p></div></div>
+  <div class="form-card-body detail-grid">
+    <div class="detail-block"><h4>المتدرب</h4><div class="detail-cols">
+      <div class="detail-item"><span>الاسم</span><b>{{ nomination.employee_name }}</b></div>
+      <div class="detail-item"><span>رقم الملف</span><b>{{ nomination.employee_file_number }}</b></div>
+      <div class="detail-item"><span>الوحدة</span><b>{{ nomination.org_unit_name|default:"—" }}</b></div>
+      <div class="detail-item"><span>الحالة</span><b>{{ nomination.get_status_display }}</b></div>
+    </div></div>
+    <div class="detail-block"><h4>التدريب</h4><div class="detail-cols">
+      <div class="detail-item"><span>البرنامج</span><b>{{ nomination.event.program.name }}</b></div>
+      <div class="detail-item"><span>المجموعة</span><b>{{ nomination.group.name }}</b></div>
+      <div class="detail-item"><span>الفترة</span><b>{{ nomination.event.start_date|date:"d/m/Y" }} — {{ nomination.event.end_date|date:"d/m/Y" }}</b></div>
+      <div class="detail-item"><span>حالة الحدث</span><b>{{ nomination.event.get_status_display }}</b></div>
+    </div></div>
+  </div>
+</section>
+
+{% if has_pending %}
+  <div class="alert alert-warning mt-18">يوجد طلب اعتذار/استبدال قيد المراجعة لهذا الترشيح. لا يمكن إرسال طلب آخر حتى يتم البت فيه.</div>
+{% elif not can_request %}
+  <div class="alert alert-warning mt-18">لا يمكن تسجيل اعتذار لهذا الترشيح في حالته الحالية.</div>
+{% endif %}
+
+{% if can_request and not has_pending %}
+  <section class="form-card mt-18">
+    <div class="form-card-head"><div class="titles"><h3>طلب الاعتذار</h3><p>يُرسل الطلب لإدارة التدريب للمراجعة والبت</p></div></div>
+    <form class="form-card-body form-grid" method="post" data-confirm="هل تريد إرسال طلب الاعتذار للمراجعة؟">{% csrf_token %}
+      <div class="field"><label>نوع الطلب</label>
+        <select class="select" name="type">
+          <option value="Apology">اعتذار</option>
+          {% if can_substitute %}<option value="Substitution">استبدال بموظف آخر</option>{% endif %}
+        </select>
+      </div>
+      <div class="field"><label>السبب</label>
+        <select class="select" name="reason" required>
+          {% for code, label in reasons %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      {% if can_substitute %}
+        <div class="field"><label>رقم ملف البديل (للاستبدال فقط)</label><input class="input" name="substitute_file_number" dir="ltr"></div>
+      {% endif %}
+      <div class="field full"><label>ملاحظات</label><textarea class="input textarea" name="notes" rows="3" maxlength="500"></textarea></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% icon "check" %} إرسال الطلب</button></div>
+    </form>
+  </section>
+{% endif %}
+
+{% if apologies %}
+  <section class="ana-card mt-18">
+    <div class="ana-card-head"><div><h3>سجل الطلبات</h3><p>الاعتذارات والاستبدالات السابقة</p></div></div>
+    <div class="dtable-wrap"><table class="dtable">
+      <thead><tr><th>النوع</th><th>السبب</th><th>ملاحظات</th><th>البديل</th><th>الحالة</th><th>البت</th></tr></thead>
+      <tbody>{% for item in apologies %}<tr>
+        <td>{{ item.row.get_type_display }}</td>
+        <td>{{ item.reason_label }}</td>
+        <td>{{ item.row.notes|default:"—" }}</td>
+        <td>{% if item.row.substitute_name %}{{ item.row.substitute_name }} — {{ item.row.substitute_file_number }}{% else %}—{% endif %}</td>
+        <td><span class="badge {% if item.row.status == 'Approved' %}ok{% elif item.row.status == 'Rejected' %}danger{% else %}warn{% endif %}">{{ item.row.get_status_display }}</span></td>
+        <td>{{ item.row.decided_at|date:"d/m/Y H:i"|default:"—" }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+{% endif %}
+{% endblock %}

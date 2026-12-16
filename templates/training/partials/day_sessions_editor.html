@@ -1,0 +1,66 @@
+{% load portal %}
+{# محرر جلسات اليوم — صفوف متكررة تُرسل كـ sess_N_حقل ويُنشئها الخادم مع اليوم #}
+<fieldset class="field full day-sessions" data-day-sessions>
+  <legend>جلسات اليوم</legend>
+  {% if day and day.pk %}
+    <div class="day-session-existing">
+      {% for session in day.sessions.all %}
+        <span class="chip">{{ session.title }} · {{ session.start_time|time:"H:i" }}–{{ session.end_time|time:"H:i" }}</span>
+      {% empty %}
+        <p class="muted">لا توجد جلسات مسجلة — أضف أول جلسة من الأسفل.</p>
+      {% endfor %}
+    </div>
+  {% endif %}
+  <div class="day-session-rows form-grid" data-sess-rows></div>
+  <template>
+    <div class="day-session-row" data-sess-row>
+      <div class="form-grid">
+        <div class="field"><label>العنوان</label><input class="input" name="sess___IDX___title"></div>
+        <div class="field"><label>من</label><input class="input" type="time" name="sess___IDX___start"></div>
+        <div class="field"><label>إلى</label><input class="input" type="time" name="sess___IDX___end"></div>
+        <div class="field"><label>نوع النشاط</label>
+          <select class="select" name="sess___IDX___activity">
+            <option value="Lecture">محاضرة</option><option value="Workshop">ورشة عمل</option>
+            <option value="Practical">تدريب عملي</option><option value="Break">استراحة</option>
+            <option value="Exam">اختبار</option><option value="Other">أخرى</option>
+          </select></div>
+        <div class="field"><label>المدرب</label>
+          <select class="select" name="sess___IDX___trainer"><option value="">—</option>
+            {% for trainer in trainers %}<option value="{{ trainer.pk }}">{{ trainer.full_name }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label>المادة العلمية</label>
+          <select class="select" name="sess___IDX___material"><option value="">—</option>
+            {% for material in materials %}<option value="{{ material.pk }}">{{ material.name }}</option>{% endfor %}
+          </select></div>
+        <div class="field full"><label class="field-check"><input type="checkbox" name="sess___IDX___counts" value="1" checked> يحتسب في ساعات التدريب</label></div>
+      </div>
+      <button type="button" class="icon-btn sess-remove" data-sess-remove title="حذف الجلسة" aria-label="حذف الجلسة">{% icon "close" %}</button>
+    </div>
+  </template>
+  <div class="day-session-add"><button type="button" class="btn btn-ghost btn-sm" data-sess-add>{% icon "plus" %} إضافة جلسة</button></div>
+  <p class="field-hint">يمكن إضافة أكثر من جلسة — اترك الصف بلا عنوان لتجاهله. الجلسات المسجلة تُعدَّل أو تُحذف من جدول الجلسات.</p>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var root = document.currentScript && document.currentScript.closest('[data-day-sessions]');
+  if (!root || root.dataset.sessBound) { return; }
+  root.dataset.sessBound = '1';
+  var rows = root.querySelector('[data-sess-rows]');
+  var tpl = root.querySelector('template');
+  var counter = 0;
+  function addRow() {
+    var frag = tpl.content.cloneNode(true);
+    var row = frag.querySelector('[data-sess-row]');
+    var idx = counter++;
+    row.querySelectorAll('[name]').forEach(function (el) {
+      el.name = el.name.split('__IDX__').join(String(idx));
+    });
+    rows.appendChild(row);
+  }
+  root.querySelector('[data-sess-add]').addEventListener('click', addRow);
+  rows.addEventListener('click', function (event) {
+    var btn = event.target.closest('[data-sess-remove]');
+    if (btn) { btn.closest('[data-sess-row]').remove(); }
+  });
+})();
+</script>
+</fieldset>

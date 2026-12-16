@@ -1,0 +1,53 @@
+{% load portal %}
+{# جسم نموذج المستخدم — مشترك بين الصفحة الكاملة ونافذة المودال #}
+{% csrf_token %}
+
+{% if form.non_field_errors %}
+  <div class="alert alert-error">
+    {% for error in form.non_field_errors %}<span>{{ error }}</span>{% endfor %}
+  </div>
+{% endif %}
+
+<div class="form-grid">
+  <div class="field">
+    <label for="{{ form.username.id_for_label }}">{{ form.username.label }}<span class="req">*</span></label>
+    {{ form.username }}
+    {% for error in form.username.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+    {{ form.full_name }}
+    {% for error in form.full_name.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.employee_file_number.id_for_label }}">{{ form.employee_file_number.label }}</label>
+    {{ form.employee_file_number }}
+    {% for error in form.employee_file_number.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.org_unit.id_for_label }}">{{ form.org_unit.label }}</label>
+    {{ form.org_unit }}
+    {% for error in form.org_unit.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field full">
+    <label for="{{ form.roles.id_for_label }}">{{ form.roles.label }}</label>
+    {{ form.roles }}
+    {% for error in form.roles.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}{% if form.password1.field.required %}<span class="req">*</span>{% endif %}</label>
+    {{ form.password1 }}
+    {% if form.password1.help_text %}<span class="hint">{{ form.password1.help_text }}</span>{% endif %}
+    {% for error in form.password1.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field">
+    <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}{% if form.password2.field.required %}<span class="req">*</span>{% endif %}</label>
+    {{ form.password2 }}
+    {% for error in form.password2.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+  <div class="field field-check">
+    {{ form.is_active }}
+    <label for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+    {% for error in form.is_active.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+  </div>
+</div>
