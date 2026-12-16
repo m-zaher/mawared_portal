@@ -1,11 +1,14 @@
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
-load_dotenv(PROJECT_ROOT / '.env', override=True)
+# .env اختياري: يُقرأ من جذر المشروع أولًا ثم من جذر الحل (توافق مع الإعداد المشترك).
+load_dotenv(BASE_DIR / '.env')
+load_dotenv(PROJECT_ROOT / '.env')
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -23,11 +26,11 @@ def env_int(name: str, default: int) -> int:
         return default
 
 
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '')
-if not SECRET_KEY:
-    raise RuntimeError('DJANGO_SECRET_KEY غير معرّف في ملف .env')
+# مفتاح احتياطي عشوائي لكل عملية عند غياب المتغير — يكفي للتطوير،
+# وفي الإنتاج يجب ضبط DJANGO_SECRET_KEY ثابتًا (في .env أو بيئة التشغيل).
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY') or secrets.token_hex(50)
 
-DEBUG = env_bool('DJANGO_DEBUG')
+DEBUG = env_bool('DJANGO_DEBUG', True)
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
