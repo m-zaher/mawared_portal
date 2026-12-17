@@ -33,7 +33,6 @@ logs/
 tmp/
 output/
 needed reports/
-plan.md
 /pip-*/
 
 # ── بيئات التطوير ──────────────────────────────────────

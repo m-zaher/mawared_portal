@@ -53,7 +53,7 @@
         <a class="ud-item" href="{% url 'core:profile' %}">{% icon "user" %} الملف الشخصي</a>
         <a class="ud-item" href="{% url 'accounts:password' %}">{% icon "shield" %} تغيير كلمة المرور</a>
         {% if user.is_superuser %}
-          <a class="ud-item" href="/admin/">{% icon "settings" %} إدارة جانغو المتقدمة</a>
+          <a class="ud-item" href="/admin/">{% icon "settings" %} إدارة النظام المتقدمة</a>
         {% endif %}
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}

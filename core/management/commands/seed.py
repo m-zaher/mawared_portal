@@ -12,9 +12,9 @@ from core.models import (
 from selfservice.models import RequestType
 from training.models import (
     CenterEquipment, Coordinator, EquipmentType, EventGroup, EventTargetUnit, GroupCoordinator,
-    GroupTrainer, Hall, JobTitle, NameOf, NeedsSurveyCycle, NeedsSurveyRequest, NeedsSurveyUnit, Nomination, NominationRequest,
+    GroupTargetAllocation, GroupTrainer, Hall, JobTitle, NameOf, NeedsSurveyCycle, NeedsSurveyRequest, NeedsSurveyUnit, Nomination, NominationRequest,
     Statuses, Trainer, TrainingCategory, TrainingCenter, TrainingEvent, TrainingNeed, TrainingPlan,
-    TrainingPlanItem, TrainingProgram,
+    PlanItemInitiativeSettings, TrainingPlanItem, TrainingProgram,
 )
 
 REQUEST_TYPES = [
@@ -231,9 +231,10 @@ class Command(BaseCommand):
         for name, type_label in [('معهد الإدارة العامة', 'معهد'), ('شركة الخبرة للتدريب', 'شركة')]:
             ExternalEntity.objects.get_or_create(name=name, defaults={
                 'entity_type': type_map[type_label], 'status': Statuses.ACCREDITED})
+        programs = []
         for name, category_name, pass_method, days, hours, pass_score, attendance in PROGRAMS:
             category = TrainingCategory.objects.filter(name=category_name).first()
-            TrainingProgram.objects.update_or_create(
+            program, _ = TrainingProgram.objects.update_or_create(
                 name=name,
                 defaults={
                     'category': category, 'description': f'برنامج {name}',
@@ -244,9 +245,13 @@ class Command(BaseCommand):
                     'status': Statuses.APPROVED,
                 },
             )
+            programs.append(program)
+        start = date.today() + timedelta(days=14)
+        year = (start + timedelta(days=4)).year
+        start = max(start, date(year, 1, 1))
         plan, _ = TrainingPlan.objects.get_or_create(
-            name='الخطة التدريبية 2026', defaults={
-                'year': 2026, 'start_date': date(2026, 1, 1), 'end_date': date(2026, 12, 31),
+            name=f'الخطة التدريبية {year}', defaults={
+                'year': year, 'start_date': date(year, 1, 1), 'end_date': date(year, 12, 31),
                 'estimated_budget': 250000, 'status': Statuses.APPROVED,
             },
         )
@@ -270,20 +275,26 @@ class Command(BaseCommand):
             sample_units = list(OrgUnit.objects.filter(is_active=True)[:3])
         # مدربون ومنسقون من موظفين حقيقيين مسحوبين من SAP
         self._seed_people(sample_units)
-        for program in TrainingProgram.objects.all()[:3]:
+        items = []
+        for program in programs[:3]:
             item, _ = TrainingPlanItem.objects.get_or_create(
                 plan=plan, title=f'تنفيذ برنامج {program.name}',
-                defaults={'program': program, 'target_count': 25, 'groups_count': 1,
+                defaults={'program': program, 'source_type': 'CentralInitiative',
+                          'initiative_reason': 'تنمية المهارات ضمن الخطة السنوية',
                           'estimated_cost': 40000, 'status': Statuses.PLANNED,
                           'period_from': plan.start_date, 'period_to': plan.end_date},
             )
+            items.append(item)
+            if item.source_type == 'CentralInitiative':
+                PlanItemInitiativeSettings.objects.get_or_create(
+                    plan_item=item, defaults={'target_count': 25, 'groups_count': 1})
             for unit in sample_units[:2]:
                 item.units.add(unit)
             if program.target_jobs.exists():
                 item.jobs.add(program.target_jobs.first())
         cycle, _ = NeedsSurveyCycle.objects.get_or_create(
-            name='حصر احتياجات 2026', defaults={
-                'target_year': 2026, 'start_date': date.today(), 'end_date': date.today() + timedelta(days=30),
+            name=f'حصر احتياجات {year}', defaults={
+                'target_year': year, 'start_date': date.today(), 'end_date': date.today() + timedelta(days=30),
                 'status': Statuses.OPEN, 'instructions': 'يرجى إدخال الاحتياجات التدريبية للوحدة.',
             },
         )
@@ -313,24 +324,24 @@ class Command(BaseCommand):
                           'required_outcome': 'تحسين الأداء', 'submitted_by': 'seed',
                           'submitted_at': timezone.now()},
             )
-        program = TrainingProgram.objects.filter(name__contains='الإدارة الإشرافية').first() or TrainingProgram.objects.first()
-        if program and center:
-            event, created = TrainingEvent.objects.get_or_create(
-                name=f'تنفيذ {program.name} — دفعة يناير',
-                defaults={
-                    'program': program, 'source': 'Plan', 'delivery_type': 'Internal',
-                    'start_date': date.today() + timedelta(days=14),
-                    'end_date': date.today() + timedelta(days=18),
-                    'target_count': 25, 'owner_name': 'مسئول الأحداث',
-                    'status': Statuses.APPROVED,
-                },
+        program, item = programs[0], items[0]
+        # احتفظ بالدفعة القديمة كما هي عند إعادة التهيئة بعد ترقية النظام.
+        legacy_name = f'تنفيذ {program.name} — دفعة يناير'
+        if (sample_units and center and item.source_type == 'CentralInitiative'
+                and not item.events.exists() and not TrainingEvent.objects.filter(name=legacy_name).exists()
+                and not item.validate_event_allocation(25, start, start + timedelta(days=4),
+                                                       NameOf.INTERNAL, program)):
+            event = TrainingEvent.objects.create(
+                name=f'تنفيذ {program.name} — {year}', program=program,
+                source=NameOf.FROM_PLAN, plan_item=item, delivery_type=NameOf.INTERNAL,
+                start_date=start, end_date=start + timedelta(days=4),
+                target_count=25, owner_name='مسئول الأحداث', status=Statuses.DRAFT,
             )
-            group, _ = EventGroup.objects.get_or_create(
-                event=event, name='المجموعة الأولى',
-                defaults={
-                    'start_date': event.start_date, 'end_date': event.end_date, 'capacity': 25,
-                    'center': center, 'hall': center.halls.first(), 'status': Statuses.PLANNED,
-                },
+            group = EventGroup.objects.create(
+                event=event, name='المجموعة الأولى', start_date=event.start_date,
+                end_date=event.end_date, capacity=event.target_count, center=center,
+                hall=center.halls.filter(capacity__gte=event.target_count).first(),
+                status=Statuses.PLANNED,
             )
             trainer = Trainer.objects.first()
             if trainer:
@@ -346,30 +357,27 @@ class Command(BaseCommand):
                     defaults={'coordinator_file_number': coordinator.file_number,
                               'name': coordinator.full_name, 'role': 'Primary', 'calculated_hours': 20},
                 )
-            target_unit = sample_units[0] if sample_units else None
-            if target_unit:
-                target, _ = EventTargetUnit.objects.get_or_create(
-                    event=event, org_unit_code=target_unit.code,
-                    defaults={'org_unit_name': target_unit.name, 'required_count': 10,
-                              'last_nomination_date': timezone.now() + timedelta(days=7)},
+            target_unit = sample_units[0]
+            target = EventTargetUnit.objects.create(
+                event=event, org_unit_code=target_unit.code, org_unit_name=target_unit.name,
+                required_count=group.capacity, last_nomination_date=timezone.now() + timedelta(days=7))
+            GroupTargetAllocation.objects.create(group=group, target_unit=target,
+                                                 allocated_count=group.capacity)
+            NominationRequest.objects.create(
+                event=event, org_unit_code=target_unit.code, target_unit=target,
+                org_unit_name=target_unit.name, requested_count=group.capacity,
+                status=Statuses.OPEN, deadline=target.last_nomination_date)
+            TrainingPlanItem.refresh_many([item], persist=True)
+            employees = Employee.objects.filter(org_unit_code=target_unit.code)[:3]
+            for employee in employees:
+                Nomination.objects.get_or_create(
+                    event=event, employee_file_number=employee.file_number,
+                    defaults={'group': group, 'target_unit': target,
+                              'employee_name': employee.full_name, 'job_title': employee.job_title,
+                              'org_unit_code': employee.org_unit_code,
+                              'org_unit_name': employee.org_unit_name, 'status': 'Confirmed',
+                              'confirmed_at': timezone.now(), 'nominated_by': 'seed'},
                 )
-            if created and target_unit:
-                NominationRequest.objects.get_or_create(
-                    event=event, org_unit_code=target_unit.code,
-                    defaults={'target_unit': target, 'org_unit_name': target_unit.name,
-                              'requested_count': 10, 'status': Statuses.OPEN,
-                              'deadline': target.last_nomination_date},
-                )
-                employees = Employee.objects.filter(org_unit_code=target_unit.code)[:3]
-                for employee in employees:
-                    Nomination.objects.get_or_create(
-                        event=event, employee_file_number=employee.file_number,
-                        defaults={'group': group, 'target_unit': target,
-                                  'employee_name': employee.full_name, 'job_title': employee.job_title,
-                                  'org_unit_code': employee.org_unit_code,
-                                  'org_unit_name': employee.org_unit_name, 'status': 'Confirmed',
-                                  'confirmed_at': timezone.now(), 'nominated_by': 'seed'},
-                    )
         for code, title, unit_name, grade in ANNOUNCEMENTS:
             Announcement.objects.get_or_create(
                 code=code, defaults={'job_title': title, 'unit_name': unit_name, 'grade': grade,

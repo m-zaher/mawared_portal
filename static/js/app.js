@@ -1184,7 +1184,7 @@
     remoteBackdrop.hidden = false;
     var sep = url.indexOf('?') === -1 ? '?' : '&';
     var full = url + sep + 'modal=1';
-    var ret = remoteReturnUrl(trigger);
+    var ret = trigger.hasAttribute('data-follow-redirect') ? '' : remoteReturnUrl(trigger);
     if (full.indexOf('next=') === -1 && ret) { full += '&next=' + encodeURIComponent(ret); }
     fetch(full, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
       .then(function (r) { return r.text(); })

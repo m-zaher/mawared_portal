@@ -100,7 +100,7 @@
               </div>
               <button type="button" class="btn btn-ghost btn-sm" data-modal-open="plan-item-edit" data-edit-item data-item-id="{{ row.item.pk }}" data-item="{{ row.edit_json }}" title="تعديل البند">{% icon "edit" %}<span class="pl-act-lbl">تعديل</span></button>
               {% endif %}
-              {% if can_create_events %}{% if row.remaining_target %}<a class="btn btn-ghost btn-sm" href="{% url 'training:event_create' %}?plan_item={{ row.item.pk }}" data-form-modal data-modal-title="إنشاء حدث من بند الخطة" title="المتبقي {{ row.remaining_target }} من مستهدف البند">{% icon "calendar" %}<span class="pl-act-lbl">إنشاء حدث</span></a>{% else %}<span class="muted" title="افتح أحد الأحداث المرتبطة لمتابعته">المستهدف موزع بالكامل</span>{% endif %}{% endif %}
+              {% if can_create_events %}{% if row.remaining_target %}<a class="btn btn-ghost btn-sm" href="{% url 'training:event_create' %}?plan_item={{ row.item.pk }}" data-form-modal data-follow-redirect data-modal-title="إنشاء حدث من بند الخطة" title="المتبقي {{ row.remaining_target }} من مستهدف البند">{% icon "calendar" %}<span class="pl-act-lbl">إنشاء حدث</span><span class="badge muted">متاح {{ row.remaining_target }}</span></a>{% else %}<span class="muted" title="افتح أحد الأحداث المرتبطة لمتابعته">المستهدف موزع بالكامل</span>{% endif %}{% endif %}
               {% if can_edit_items %}
                 {% if row.stats.active_events %}
                 <button class="btn btn-ghost btn-sm" type="button" disabled title="لا يمكن حذف بند مرتبط بأحداث تدريبية">{% icon "trash" %}<span class="pl-act-lbl">حذف</span></button>

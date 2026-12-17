@@ -17,6 +17,42 @@ from selfservice.models import RequestType, ServiceRequest
 from .models import AuditLog
 
 
+class SeedCommandTests(TestCase):
+    def test_empty_database_then_repeat_with_directory(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from accounts.models import Employee
+        from training.models import TrainingEvent, TrainingPlanItem
+
+        call_command('seed', stdout=StringIO())
+        admin = User.objects.get(username='admin')
+        self.assertTrue(admin.is_superuser)
+        self.assertEqual(TrainingPlanItem.objects.count(), 3)
+        for item in TrainingPlanItem.objects.all():
+            self.assertEqual((item.source_type, item.target_count, item.groups_count),
+                             ('CentralInitiative', 25, 1))
+        self.assertFalse(TrainingEvent.objects.exists())
+        unit = OrgUnit.objects.create(code='DEMO', name='وحدة اختبار')
+        Employee.objects.create(file_number='90001', full_name='موظف تجريبي',
+                                org_unit_code=unit.code, job_title='مدرب')
+        admin.set_unusable_password()
+        admin.save(update_fields=['password'])
+        for _ in range(2):
+            call_command('seed', stdout=StringIO())
+        admin.refresh_from_db()
+        self.assertFalse(admin.has_usable_password())
+        self.assertEqual(TrainingPlanItem.objects.count(), 3)
+        event = TrainingEvent.objects.get()
+        self.assertEqual(event.plan_item.program_id, event.program_id)
+        self.assertEqual(event.plan_item.allocation_usage(), (25, 1))
+        group = event.groups.get()
+        allocation = group.unit_allocations.get()
+        self.assertEqual(allocation.allocated_count, group.capacity)
+        self.assertEqual(allocation.target_unit.required_count, group.capacity)
+        self.assertEqual(allocation.target_unit.nomination_requests.get().requested_count, group.capacity)
+        self.assertEqual(event.nominations.count(), 1)
+
+
 class NotificationTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -208,17 +244,26 @@ class NotificationTests(TestCase):
 class DatabaseEnvironmentTests(SimpleTestCase):
     settings_file = Path(__file__).resolve().parents[1] / 'config' / 'settings.py'
 
-    def load_settings(self, values, inherited=None):
-        from dotenv import load_dotenv
-
+    def load_settings(self, values, inherited=None, shared=''):
         with TemporaryDirectory() as directory:
-            env_file = Path(directory) / '.env'
-            env_file.write_text('DJANGO_SECRET_KEY=test-only\n' + values, encoding='utf-8')
+            root = Path(directory)
+            portal = root / 'mawared_portal'
+            config = portal / 'config'
+            config.mkdir(parents=True)
+            (root / '.env').write_text(shared, encoding='utf-8')
+            (portal / '.env').write_text('DJANGO_SECRET_KEY=test-only\n' + values, encoding='utf-8')
+            settings_file = config / 'settings.py'
+            settings_file.write_bytes(self.settings_file.read_bytes())
             with patch.dict(os.environ, inherited or {}, clear=True):
-                with patch('dotenv.load_dotenv', side_effect=lambda path, **kwargs: load_dotenv(env_file, **kwargs)) as loader:
-                    result = runpy.run_path(str(self.settings_file))
-                loader.assert_called_once_with(self.settings_file.parent.parent.parent / '.env', override=True)
-                return result['DATABASES']['default']
+                return runpy.run_path(str(settings_file))['DATABASES']['default']
+
+    def test_process_overrides_local_and_shared_settings_fill_gaps(self):
+        database = self.load_settings(
+            'DB_HOST=local\nDB_NAME=LocalDB\n', inherited={'DB_HOST': 'process'},
+            shared='DB_HOST=shared\nDB_NAME=SharedDB\nDB_USER=shared_user\n')
+        self.assertEqual(database['HOST'], 'process')
+        self.assertEqual(database['NAME'], 'LocalDB')
+        self.assertEqual(database['USER'], 'shared_user')
 
     def test_sql_server_is_the_only_engine(self):
         database = self.load_settings('DB_HOST=sql.example\nDB_NAME=Portal\nDB_USER=sa\n')

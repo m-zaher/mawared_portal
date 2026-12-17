@@ -76,6 +76,7 @@ from ..models import (
     TrainingPlanItem,
     TrainingProgram,
     TrainingResult,
+    active_results,
 )
 from .contracts import _usage_map
 from .evaluations import pin_template_version
@@ -87,7 +88,6 @@ from .nominations import (
     CLOSED_NOMINATION_STATUSES,
 )
 from .operations import (
-    active_results,
     employee_page,
     employee_search,
     result_certificate_type,
@@ -558,17 +558,25 @@ def _validate_group_units(form, data):
 
 
 def _save_group_units(form, group):
+    item = group.event.plan_item
+    jobs_by_unit = {}
+    if item and item.source_type == 'Need':
+        for code, job_id in item.need_links.filter(need__job_titles__isnull=False).values_list(
+                'need__org_unit_code', 'need__job_titles'):
+            jobs_by_unit.setdefault(code, set()).add(job_id)
+    # الاختيارات اليدوية تخص البند كله إذا لم تحدد الاحتياجات وظائف.
+    shared_jobs = list(item.jobs.values_list('pk', flat=True)) if item and not jobs_by_unit else []
     for code, row in getattr(form, 'unit_options', {}).items():
         count = form.cleaned_data.get('unit_count_' + code) or 0
         target = row['target']
         if not target and count:
             target = EventTargetUnit.objects.create(
                 event=group.event, org_unit_code=code, org_unit_name=row['name'], required_count=count)
-            if group.event.plan_item_id:
-                target.jobs.set(group.event.plan_item.jobs.all())
         if not target:
             continue
         if count:
+            if item:
+                target.jobs.set(jobs_by_unit.get(code, shared_jobs))
             GroupTargetAllocation.objects.update_or_create(group=group, target_unit=target,
                                                            defaults={'allocated_count': count})
         else:

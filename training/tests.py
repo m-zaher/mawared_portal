@@ -1059,6 +1059,7 @@ class NeedReviewWorkspaceTests(TestCase):
         excluded = self.make_need('مستبعد', Statuses.NEED_EXCLUDED)
         self.client.force_login(self.reviewer)
         response = self.client.get(self.url(tab='reviewed'))
+        self.assertContains(response, 'المعتمد 1')
         self.assertEqual(
             {need.pk for need in response.context['object_list']},
             {approved.pk, returned.pk, inquiry.pk, excluded.pk},
@@ -1669,6 +1670,27 @@ class NeedPlanConversionTests(TestCase):
         self.need.refresh_from_db()
         self.assertFalse(PlanItemNeed.objects.filter(need=self.need).exists())
         self.assertEqual(self.need.status, Statuses.APPROVED)
+
+    def test_conversion_uses_training_year_instead_of_survey_window(self):
+        self.client.force_login(self.planner)
+        NeedsSurveyCycle.objects.filter(pk=self.cycle.pk).update(
+            start_date='2025-09-01', end_date='2025-10-01')
+        TrainingNeed.objects.filter(pk=self.need.pk).update(timing_from='2026-03-01', title='أ' * 200)
+        self.client.post(reverse('training:need_detail', args=[self.need.pk]), {'action': 'convert'})
+        plan = TrainingPlan.objects.get(created_by=self.planner)
+        self.assertEqual((plan.start_date, plan.end_date), (date(2026, 3, 1), date(2026, 12, 31)))
+        self.assertLessEqual(len(plan.name), 200)
+
+    def test_direct_conversion_rechecks_program_and_unit(self):
+        self.client.force_login(self.planner)
+        url = reverse('training:need_detail', args=[self.need.pk])
+        TrainingProgram.objects.filter(pk=self.program.pk).update(status=Statuses.DRAFT)
+        self.client.post(url, {'action': 'convert'})
+        self.assertFalse(self.need.plan_links.exists())
+        TrainingProgram.objects.filter(pk=self.program.pk).update(status=Statuses.APPROVED)
+        OrgUnit.objects.filter(pk=self.org.pk).update(is_active=False)
+        self.client.post(url, {'action': 'convert'})
+        self.assertFalse(TrainingPlan.objects.filter(created_by=self.planner).exists())
 
     def test_edit_rejects_removing_all_needs_from_need_item(self):
         plan = TrainingPlan.objects.create(
@@ -2805,6 +2827,8 @@ class PlanEventIntegrationTests(TestCase):
     def test_plan_event_modal_previews_remaining_and_saves_selected_count_only(self):
         self.make_event('حدث موجود', target_count=4)
         self.client.force_login(self.manager)
+        plan_url = reverse('training:plan_detail', args=[self.plan.pk])
+        self.assertContains(self.client.get(plan_url), 'متاح 6')
         url = reverse('training:event_create') + f'?modal=1&plan_item={self.item.pk}'
         response = self.client.get(url)
         form = response.context['form']
@@ -2815,6 +2839,7 @@ class PlanEventIntegrationTests(TestCase):
         response = self.client.post(url, self.event_payload(target_count=3))
         self.assertTrue(response.json()['ok'])
         self.assertEqual(self.item.allocation_usage()[0], 7)
+        self.assertContains(self.client.get(plan_url), 'متاح 3')
         self.plan.refresh_from_db()
         self.assertEqual(self.plan.status, Statuses.IN_PROGRESS)
 
@@ -2867,6 +2892,44 @@ class PlanEventIntegrationTests(TestCase):
         PlanItemNeed.objects.create(plan_item=self.item, need=need, allocated_count=10)
         need.sync_execution_status()
         return need
+
+    def test_group_tracks_only_its_unit_jobs_and_completed_quota(self):
+        from training.models import JobTitle
+        first = self.make_linked_need()
+        self.item.source_type = 'Need'
+        self.item.save(update_fields=['source_type'])
+        other = TrainingNeed.objects.create(
+            cycle=first.cycle, org_unit_code='OTHER', org_unit_name='وحدة أخرى',
+            title='احتياج آخر', proposed_program=self.program, status=Statuses.NEED_CONVERTED,
+            target_count=4, approved_count=4)
+        PlanItemNeed.objects.create(plan_item=self.item, need=other, allocated_count=4)
+        job = JobTitle.objects.create(name='وظيفة الوحدة الأولى')
+        other_job = JobTitle.objects.create(name='وظيفة الوحدة الثانية')
+        first.job_titles.add(job)
+        other.job_titles.add(other_job)
+        self.item.jobs.set([job, other_job])
+        event = self.make_event('تنفيذ جزئي', target_count=14)
+        self.client.force_login(self.manager)
+        self.client.post(reverse('training:event_detail', args=[event.pk]), {
+            'action': 'add-group', 'name': 'مجموعة أولى', 'unit_count_' + first.org_unit_code: 6,
+            'start_date': '2026-03-05', 'end_date': '2026-03-06',
+            'center': self.center.pk, 'hall': self.hall.pk,
+        })
+        target = event.target_units.get()
+        self.assertEqual(list(target.jobs.all()), [job])
+        event.groups.update(status=Statuses.COMPLETED)
+        TrainingNeed.sync_execution_statuses([first.pk, other.pk])
+        first.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(first.status, Statuses.NEED_PLANNED_EXECUTION)
+        self.assertEqual(other.status, Statuses.NEED_CONVERTED)
+        group = self.make_group(event, capacity=4, status=Statuses.COMPLETED)
+        GroupTargetAllocation.objects.create(group=group, target_unit=target, allocated_count=4)
+        TrainingNeed.sync_execution_statuses([first.pk, other.pk])
+        first.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(first.status, Statuses.NEED_EXECUTED)
+        self.assertEqual(other.status, Statuses.NEED_CONVERTED)
 
     def test_need_status_tracks_plan_event_execution_and_reopening(self):
         need = self.make_linked_need()
@@ -2923,6 +2986,17 @@ class PlanEventIntegrationTests(TestCase):
         need.refresh_from_db()
         self.assertEqual(need.status, Statuses.NEED_CONVERTED)
 
+    def test_only_cancelling_last_active_event_restores_plan_to_approved(self):
+        first = self.make_event('أول')
+        second = self.make_event('ثان')
+        for event, expected in [(None, Statuses.IN_PROGRESS), (first, Statuses.IN_PROGRESS),
+                                (second, Statuses.APPROVED)]:
+            if event:
+                TrainingEvent.objects.filter(pk=event.pk).update(status=Statuses.CANCELLED)
+            TrainingPlanItem.refresh_many([self.item], persist=True)
+            self.plan.refresh_from_db()
+            self.assertEqual(self.plan.status, expected)
+
     def test_metrics_are_distinct_and_include_cancelled_event_costs(self):
         settings = self.item.initiative_settings
         settings.target_count = 2
@@ -2949,6 +3023,9 @@ class PlanEventIntegrationTests(TestCase):
         TrainingResult.objects.create(
             event=cancelled, group=cancelled_group, employee_file_number='4',
             status='Passed', approved=True)
+        inactive_group = self.make_group(first, status=Statuses.CANCELLED)
+        TrainingResult.objects.create(event=first, group=inactive_group, employee_file_number='5',
+                                      status='Passed', approved=True)
         EventCost.objects.create(event=first, cost_item='Misc', actual_cost=100)
         EventCost.objects.create(event=cancelled, cost_item='Misc', actual_cost=40)
 

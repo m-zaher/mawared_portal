@@ -9,7 +9,7 @@ from uuid import uuid4
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Count, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 
 from core.models import BaseModel
 
@@ -1079,7 +1079,7 @@ class TrainingPlanItem(BaseModel):
         events = list(TrainingEvent.objects.filter(plan_item_id__in=item_ids)
                       .values('id', 'plan_item_id', 'status'))
         event_ids = [event['id'] for event in events]
-        active_event_ids = [event['id'] for event in events if event['status'] != Statuses.CANCELLED]
+        active_event_ids = {event['id'] for event in events if event['status'] != Statuses.CANCELLED}
         for event in events:
             metrics[event['plan_item_id']]['events'] += 1
             if event['id'] in active_event_ids:
@@ -1093,17 +1093,14 @@ class TrainingPlanItem(BaseModel):
         for row in group_rows:
             metrics[row['event__plan_item_id']]['groups'] += row['total']
 
-        result_rows = TrainingResult.objects.filter(
-            event_id__in=active_event_ids, approved=True,
-            status__in=['Passed', 'Failed'],
-        ).values('event__plan_item_id', 'employee_file_number').order_by().distinct()
+        results = active_results(TrainingResult.objects.filter(
+            event_id__in=active_event_ids, approved=True, status__in=['Passed', 'Failed']))
+        result_rows = results.order_by().values('event__plan_item_id').annotate(
+            completed=Count('employee_file_number', distinct=True),
+            passed=Count('employee_file_number', distinct=True, filter=Q(status='Passed')),
+        )
         for row in result_rows:
-            metrics[row['event__plan_item_id']]['completed'] += 1
-        passed_rows = TrainingResult.objects.filter(
-            event_id__in=active_event_ids, approved=True, status='Passed',
-        ).values('event__plan_item_id', 'employee_file_number').order_by().distinct()
-        for row in passed_rows:
-            metrics[row['event__plan_item_id']]['passed'] += 1
+            metrics[row['event__plan_item_id']].update(completed=row['completed'], passed=row['passed'])
 
         cost_rows = EventCost.objects.filter(event_id__in=event_ids).values(
             'event__plan_item_id').annotate(total=Sum('actual_cost'))
@@ -1124,15 +1121,19 @@ class TrainingPlanItem(BaseModel):
             item.status = (Statuses.COMPLETED if item.target_count > 0
                            and values['completed'] >= item.target_count
                            else Statuses.IN_PROGRESS if values['active_events'] else Statuses.PLANNED)
-            if values['active_events'] and item.plan.status == Statuses.APPROVED:
-                item.plan.status = Statuses.IN_PROGRESS
             if persist:
                 item.save(update_fields=['status', 'completed_count', 'passed_count',
                                          'actual_cost', 'updated_at'])
                 plans[item.plan_id] = item.plan
         if persist:
+            active_plans = set(TrainingEvent.objects.filter(plan_item__plan_id__in=plans)
+                               .exclude(status=Statuses.CANCELLED).order_by()
+                               .values_list('plan_item__plan_id', flat=True).distinct())
             for plan in plans.values():
-                plan.save(update_fields=['status', 'updated_at'])
+                status = Statuses.IN_PROGRESS if plan.pk in active_plans else Statuses.APPROVED
+                if plan.status in {Statuses.APPROVED, Statuses.IN_PROGRESS} and plan.status != status:
+                    TrainingPlan.objects.filter(pk=plan.pk, status=plan.status).update(status=status)
+                    plan.status = status
 
     def refresh_execution_metrics(self):
         self.refresh_many([self])
@@ -1905,6 +1906,18 @@ class TrainingResult(BaseModel):
     @property
     def status_label(self):
         return dict(RESULT_STATUS_CHOICES).get(self.status, self.status)
+
+
+def active_results(queryset=None):
+    """النتائج السارية فقط: مجموعات غير ملغاة ولا ترشيح غير مؤكد لصاحبها."""
+    queryset = queryset if queryset is not None else TrainingResult.objects.all()
+    stale = Nomination.objects.filter(
+        event_id=OuterRef('event_id'),
+        employee_file_number=OuterRef('employee_file_number'),
+    ).exclude(status='Confirmed')
+    return queryset.exclude(group__status=Statuses.CANCELLED).filter(
+        Q(nomination__isnull=True) | Q(nomination__status='Confirmed'),
+    ).exclude(Exists(stale))
 
 
 class Certificate(BaseModel):

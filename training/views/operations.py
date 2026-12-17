@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Avg, Count, Exists, F, Max, OuterRef, Q
+from django.db.models import Avg, Count, F, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,6 +30,7 @@ from ..access import (can_print_certificate, event_in_scope, results_entry_allow
                       scope_codes, scoped_events)
 from ..forms import build_model_form
 from ..models import (
+    active_results,
     ATTENDANCE_STATUS_CHOICES,
     AssessmentScore,
     AssessmentTest,
@@ -74,18 +75,6 @@ def employee_search(request, queryset):
 
 def employee_page(request, queryset):
     return Paginator(employee_search(request, queryset), 50).get_page(request.GET.get('page'))
-
-
-def active_results(queryset=None):
-    """النتائج السارية فقط: مجموعات غير ملغاة ولا ترشيح غير مؤكد لصاحبها."""
-    queryset = queryset if queryset is not None else TrainingResult.objects.all()
-    stale = Nomination.objects.filter(
-        event_id=OuterRef('event_id'),
-        employee_file_number=OuterRef('employee_file_number'),
-    ).exclude(status='Confirmed')
-    return queryset.exclude(group__status=Statuses.CANCELLED).filter(
-        Q(nomination__isnull=True) | Q(nomination__status='Confirmed'),
-    ).exclude(Exists(stale))
 
 
 def purge_nomination_outcomes(nomination):
