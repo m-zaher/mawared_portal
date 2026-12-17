@@ -356,12 +356,22 @@ def sync_employees(client, *, actor=None, request=None):
 
 
 def sync_jobs(client, *, actor=None, request=None):
-    result = client.jobs(page=1, page_size=1000)
     log = _begin('Jobs', actor)
-    if not result.ok:
-        return _fail(log, result)
-
-    items = _items(result)
+    # SAP يُرجع السجلات على صفحات — نجلبها كلها حتى لا تبقى وظائف ناقصة
+    items = []
+    result = None
+    page = 1
+    while True:
+        result = client.jobs(page=page, page_size=1000)
+        if not result.ok:
+            return _fail(log, result)
+        batch = _items(result)
+        items.extend(batch)
+        if len(batch) < 1000:
+            break
+        page += 1
+        if page > 50:  # حد أمان ضد التكرار اللامتناهي
+            break
     created = updated = skipped = 0
     for item in items:
         code = str(item.get('code') or '').strip()
@@ -388,12 +398,22 @@ def sync_jobs(client, *, actor=None, request=None):
 
 
 def sync_trainers(client, *, actor=None, request=None):
-    result = client.trainers(page=1, page_size=1000)
     log = _begin('Trainers', actor)
-    if not result.ok:
-        return _fail(log, result)
-
-    items = _items(result)
+    # نفس منطق الوظائف — نجلب كل الصفحات حتى لا يبقى مدربون ناقصون
+    items = []
+    result = None
+    page = 1
+    while True:
+        result = client.trainers(page=page, page_size=1000)
+        if not result.ok:
+            return _fail(log, result)
+        batch = _items(result)
+        items.extend(batch)
+        if len(batch) < 1000:
+            break
+        page += 1
+        if page > 50:  # حد أمان ضد التكرار اللامتناهي
+            break
     employee_files = _employee_file_numbers()
     created = updated = skipped = 0
     for item in items:
@@ -436,12 +456,22 @@ def sync_trainers(client, *, actor=None, request=None):
 
 
 def sync_coordinators(client, *, actor=None, request=None):
-    result = client.coordinators(page=1, page_size=1000)
     log = _begin('Coordinators', actor)
-    if not result.ok:
-        return _fail(log, result)
-
-    items = _items(result)
+    # نفس منطق الوظائف — نجلب كل الصفحات حتى لا يبقى منسقون ناقصون
+    items = []
+    result = None
+    page = 1
+    while True:
+        result = client.coordinators(page=page, page_size=1000)
+        if not result.ok:
+            return _fail(log, result)
+        batch = _items(result)
+        items.extend(batch)
+        if len(batch) < 1000:
+            break
+        page += 1
+        if page > 50:  # حد أمان ضد التكرار اللامتناهي
+            break
     employee_files = _employee_file_numbers()
     created = updated = skipped = 0
     for item in items:
